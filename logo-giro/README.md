@@ -10,6 +10,7 @@ ao quadro é a mesma da imagem original.
 | [`out/logo-giro-fundo-branco.mp4`](out/logo-giro-fundo-branco.mp4) | branco | qualquer player / redes |
 | [`out/logo-giro-transparente.webm`](out/logo-giro-transparente.webm) | transparente (VP9 + alfa) | web, Chrome/Firefox |
 | [`out/logo-giro-estilo-poster.mp4`](out/logo-giro-estilo-poster.mp4) | degradê azul-violeta → magenta, estilo pôster neon | redes / vídeo com fundo |
+| [`out/logo-giro-transparente-leve.mov`](out/logo-giro-transparente-leve.mov) | transparente (ProRes 4444 + alfa, 30 fps, 29 MB) | versão leve para baixar e editar |
 | `out/logo-giro-transparente.mov` | transparente (ProRes 4444 + alfa) | Premiere, After Effects, Final Cut, DaVinci (gerado pelo render; grande demais para o git) |
 
 ## Como foi feito
