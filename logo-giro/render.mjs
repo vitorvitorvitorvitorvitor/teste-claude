@@ -2,6 +2,7 @@
 //   out/logo-giro-fundo-branco.mp4     (H.264, white background)
 //   out/logo-giro-transparente.webm    (VP9 + alpha, for web)
 //   out/logo-giro-transparente.mov     (ProRes 4444 + alpha, for editors)
+//   out/logo-giro-estilo-poster.mp4    (H.264, neon poster look: compose.py over the same frames)
 // usage: node render.mjs [--stills 0,0.5,1]   (stills -> out/still_*.png, transparent)
 import http from 'node:http';
 import fs from 'node:fs';
@@ -57,5 +58,11 @@ if (stillsArg > 0) {
     '-auto-alt-ref', '0', ...tags, path.join(OUT, 'logo-giro-transparente.webm')]);
   ff([...inp, '-vf', `${scale}:out_color_matrix=bt709:out_range=tv,format=yuva444p10le`, '-c:v', 'prores_ks', '-profile:v', '4444', '-alpha_bits', '16',
     '-vendor', 'apl0', ...tags, path.join(OUT, 'logo-giro-transparente.mov')]);
+  const styled = path.join(ROOT, 'frames-estilo');
+  execFileSync('python3', [path.join(ROOT, 'compose.py'), dir, styled], { stdio: 'inherit' });
+  ff(['-y', '-stream_loop', String(LOOPS - 1), '-framerate', String(FPS), '-i', path.join(styled, 'f%04d.png'),
+    '-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p', ...tags,
+    '-c:v', 'libx264', '-preset', 'slow', '-crf', '18', '-maxrate', '30M', '-bufsize', '60M', '-tune', 'grain', '-profile:v', 'high', '-movflags', '+faststart',
+    path.join(OUT, 'logo-giro-estilo-poster.mp4')]);
 }
 await browser.close(); server.close();

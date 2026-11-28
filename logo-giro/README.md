@@ -9,6 +9,7 @@ ao quadro é a mesma da imagem original.
 |---|---|---|
 | [`out/logo-giro-fundo-branco.mp4`](out/logo-giro-fundo-branco.mp4) | branco | qualquer player / redes |
 | [`out/logo-giro-transparente.webm`](out/logo-giro-transparente.webm) | transparente (VP9 + alfa) | web, Chrome/Firefox |
+| [`out/logo-giro-estilo-poster.mp4`](out/logo-giro-estilo-poster.mp4) | degradê azul-violeta → magenta, estilo pôster neon | redes / vídeo com fundo |
 | `out/logo-giro-transparente.mov` | transparente (ProRes 4444 + alfa) | Premiere, After Effects, Final Cut, DaVinci (gerado pelo render; grande demais para o git) |
 
 ## Como foi feito
@@ -18,8 +19,12 @@ ao quadro é a mesma da imagem original.
 2. `scene.js` — three.js: extrusão com chanfro arredondado, faces planas e laterais
    com normais suaves, material metálico (metalness 1, roughness 0,1, clearcoat) iluminado por
    um estúdio de softboxes pintado em canvas.
-3. `render.mjs` — renderiza cada quadro no Chromium headless em 2× (supersampling) com fundo
-   transparente, reduz com lanczos e codifica os três arquivos com ffmpeg.
+3. `compose.py` — versão estilo pôster: aplica sobre os mesmos quadros um mapa de gradiente
+   "térmico" na logo (sombra azul → magenta → rosa/vermelho → pêssego → branco), fundo em degradê
+   azul-violeta → magenta com luzes difusas, halo atrás da logo, bloom, foco levemente suave,
+   aberração cromática, vinheta e granulação de filme animada.
+4. `render.mjs` — renderiza cada quadro no Chromium headless em 2× (supersampling) com fundo
+   transparente, reduz com lanczos e codifica os arquivos com ffmpeg.
 
 ```bash
 npm install
