@@ -21,7 +21,7 @@ def S(v): return int(round(v * s))
 # painéis (coordenadas na imagem original 2576x1448, com 2px de margem interna)
 PANELS = {
     "L": (S(133), S(238), S(858), S(1207)),
-    "M": (S(926), S(242), S(1650), S(1209)),
+    "M": (S(930), S(250), S(1646), S(1205)),
     "R": (S(1717), S(238), S(2441), S(1207)),
 }
 
@@ -71,7 +71,14 @@ def panel_L(t):
     dx = (1.6 * np.sin(yyL * 0.09 + tp * 9 + xxL * 0.02)
           + 0.8 * np.sin(yyL * 0.21 - tp * 14 + xxL * 0.05)) * flame
     dy = (1.3 * np.sin(yyL * 0.06 + tp * 11 + xxL * 0.031) + 0.9) * flame
-    img = sample(L, yyL + dy, xxL + dx)
+    dx, dy = dx * 1.8, dy * 1.6
+    # apóstolos oscilam devagar (cabeças mais que corpos), cada um na sua fase
+    body = np.clip((hL - yyL) / (hL * 0.6), 0, 1) ** 1.5 * (1 - flame)
+    sway = (3.2 * np.sin(tp + xxL * 0.011) + 1.2 * np.sin(2 * tp + xxL * 0.023 + 1.0)) * body
+    lift = 1.6 * np.sin(tp + 1.2 + xxL * 0.009) * body
+    # chamas pairando para cima e para baixo
+    hover = (2.5 * np.sin(2 * tp + xxL * 0.03)) * flame
+    img = sample(L, yyL + dy + lift + hover, xxL + dx + sway)
     # brilho individual de cada chama (ruído suave em x)
     flick = (0.07 * np.sin(xxL * 0.045 + tp * 7) + 0.05 * np.sin(xxL * 0.11 - tp * 13 + 1.3)
              + 0.03 * np.sin(tp * 23 + xxL * 0.02))
@@ -79,7 +86,7 @@ def panel_L(t):
     # luz tremulante sobre os apóstolos
     glow = 0.022 * ph(7, t) + 0.014 * ph(17, t, 0.7) + 0.008 * ph(29, t, 2.1)
     img = img * (1 + glow * faces_light[..., None] * np.array([1.0, 0.85, 0.6]))
-    return zoom(img, t, 0.012, 1, -math.pi / 2, 0.5, 0.35)
+    return zoom(img, t, 0.025, 1, -math.pi / 2, 0.5, 0.35)
 
 # ---------------- painel central: pomba ----------------
 M = crop("M"); hM, wM = M.shape[:2]
@@ -94,13 +101,20 @@ EMB = [dict(x=rng.uniform(0.25, 0.75) * wM, y0=rng.uniform(0, 1), sp=int(rng.int
 
 def panel_M(t):
     tp = 2 * math.pi * t / T
-    by = 7 * math.sin(tp)               # sobe e desce
-    bx = 3 * math.sin(tp + 0.9)
-    rot = 0.006 * math.sin(tp + 0.4)    # leve inclinação (rad)
+    by = 16 * math.sin(tp)               # sobe e desce
+    bx = 8 * math.sin(tp + 0.9)
+    rot = 0.03 * math.sin(tp + 0.4)    # leve inclinação (rad)
     cx, cy = wM * 0.5, hM * 0.5
     X = xxM - cx - bx; Y = yyM - cy - by
     sx = math.cos(rot) * X + math.sin(rot) * Y + cx
     sy = -math.sin(rot) * X + math.cos(rot) * Y + cy
+    # bater de asas: gira as asas (acima do corpo) em torno do corpo
+    bxc, byc = wM * 0.36, hM * 0.39
+    vx, vy = sx - bxc, sy - byc
+    dist = np.hypot(vx, vy)
+    wing = np.clip(-vy / 40, 0, 1) * np.clip(dist / 120, 0, 1) * np.exp(-(dist / 380) ** 2)
+    th = 0.09 * math.sin(4 * tp) * wing
+    sx, sy = bxc + np.cos(th) * vx - np.sin(th) * vy, byc + np.sin(th) * vx + np.cos(th) * vy
     img = sample(M, sy, sx)   # fundo escuro uniforme: deslocar o quadro todo é invisível nas bordas
     # brilho quente que respira
     gshift = sample(bird_glow, sy, sx)
@@ -138,6 +152,11 @@ def panel_R(t):
     # chamas do coração tremulando
     dx = 1.2 * np.sin(yyR * 0.12 + tp * 12) * heart_flame
     dy = (0.9 * np.sin(yyR * 0.08 + tp * 15 + xxR * 0.05) + 0.5) * heart_flame
+    breath = np.exp(-(((xxR - heart_x) / S(330)) ** 2 + ((yyR - heart_y - S(60)) / S(300)) ** 2))
+    dy = dy - 4.0 * (0.5 + 0.5 * math.sin(2 * tp)) * breath
+    head = np.exp(-(((xxR - hcx) / S(160)) ** 2 + ((yyR - hcy - S(40)) / S(200)) ** 2))
+    dx = dx + 3.0 * math.sin(tp + 0.6) * head
+    dy = dy + 1.5 * math.sin(tp + 2.0) * head
     img = sample(R, yyR + dy, xxR + dx)
     # raios do halo que giram e respiram devagar
     rays = 0.045 * np.sin(ang * 14 + tp) + 0.03 * np.sin(ang * 23 - tp * 2 + 0.8)
@@ -145,7 +164,7 @@ def panel_R(t):
     # brilho dourado no anel e no coração
     img = img + (0.05 + 0.04 * ph(2, t, 0.5)) * ring[..., None] * np.array([1.0, 0.8, 0.5])
     img = img * (1 + (0.06 + 0.05 * ph(3, t) + 0.02 * ph(11, t)) * heart[..., None] * np.array([1.0, 0.7, 0.5]))
-    return zoom(img, t, 0.014, 1, math.pi / 2, 0.5, 0.3)
+    return zoom(img, t, 0.028, 1, math.pi / 2, 0.5, 0.3)
 
 def frame(t):
     out = BASE.copy()
