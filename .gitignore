@@ -2,3 +2,6 @@ node_modules/
 frames/
 sol-1-segundo/out/*
 !sol-1-segundo/out/sol-1-segundo.mp4
+logo-giro/out/*
+!logo-giro/out/logo-giro-fundo-branco.mp4
+!logo-giro/out/logo-giro-transparente.webm
