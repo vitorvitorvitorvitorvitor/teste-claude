@@ -55,6 +55,20 @@ def crop(key):
     x0, y0, x1, y1 = PANELS[key]
     return BASE[y0:y1, x0:x1].copy()
 
+def local_moves(xx, yy, parts, tp):
+    """movimentos individuais: cada parte (cabeça/mão) gira em torno de um pivô e desliza um pouco.
+    parts: (cx, cy, raio, pivô_dy, ângulo, ax, ay, k, fase) em coordenadas do painel"""
+    dx = np.zeros_like(xx); dy = np.zeros_like(yy)
+    for cx, cy, rr, pdy, angA, ax, ay, k, p in parts:
+        w = np.exp(-(((xx - cx) ** 2 + (yy - cy) ** 2) / (2 * rr ** 2)))
+        a = angA * math.sin(k * tp + p)
+        px, py = xx - cx, yy - (cy + pdy)
+        rx = math.cos(a) * px - math.sin(a) * py - px
+        ry = math.sin(a) * px + math.cos(a) * py - py
+        dx += (rx + ax * math.sin(k * tp + p + 0.7)) * w
+        dy += (ry + ay * math.sin(k * tp + p + 1.9)) * w
+    return dx, dy
+
 # ---------------- painel esquerdo: línguas de fogo ----------------
 L = crop("L"); hL, wL = L.shape[:2]
 r, g, b = L[..., 0], L[..., 1], L[..., 2]
@@ -63,6 +77,14 @@ flame = ((r > 0.55) & (r - b > 0.18) & (yyL < hL * 0.42)).astype(np.float32)
 flame = np.clip(blur(blur(flame, 3) * 3, 6) * 1.6, 0, 1)            # zona de fogo suave
 flame_core = np.clip(blur(((r > 0.8) & (yyL < hL * 0.42)).astype(np.float32), 4) * 2, 0, 1)
 # luz quente que as chamas lançam nos rostos
+OXL, OYL = PANELS["L"][0], PANELS["L"][1]
+_hl = [(106, 482), (168, 490), (244, 518), (320, 488), (451, 480), (528, 490), (614, 500)]
+_rng = np.random.default_rng(3)
+APOSTLES = [(x - OXL, y - OYL, 40, 55, _rng.uniform(0.03, 0.05) * _rng.choice([-1, 1]),
+             _rng.uniform(1.5, 3), _rng.uniform(1, 2), int(_rng.integers(1, 3)), _rng.uniform(0, 6.28))
+            for x, y in _hl]
+APOSTLES += [(x - OXL, y - OYL, 30, 25, 0.06, 2.5, 3.0, k, p) for x, y, k, p in
+             [(542, 612, 2, 0.4), (566, 672, 1, 2.0), (245, 762, 1, 3.5), (298, 742, 1, 1.1)]]
 faces_light = np.clip((yyL - hL * 0.32) / (hL * 0.25), 0, 1) * np.clip(1 - (yyL - hL * 0.55) / (hL * 0.35), 0, 1)
 
 def panel_L(t):
@@ -78,7 +100,8 @@ def panel_L(t):
     lift = 1.6 * np.sin(tp + 1.2 + xxL * 0.009) * body
     # chamas pairando para cima e para baixo
     hover = (2.5 * np.sin(2 * tp + xxL * 0.03)) * flame
-    img = sample(L, yyL + dy + lift + hover, xxL + dx + sway)
+    mx, my = local_moves(xxL, yyL, APOSTLES, tp)
+    img = sample(L, yyL + dy + lift + hover + my, xxL + dx + sway + mx)
     # brilho individual de cada chama (ruído suave em x)
     flick = (0.07 * np.sin(xxL * 0.045 + tp * 7) + 0.05 * np.sin(xxL * 0.11 - tp * 13 + 1.3)
              + 0.03 * np.sin(tp * 23 + xxL * 0.02))
@@ -147,6 +170,12 @@ hr = np.hypot(yyR - heart_y, xxR - heart_x)
 heart = np.clip(1 - hr / S(95), 0, 1)
 heart_flame = heart * np.clip((heart_y - yyR + S(20)) / S(60), 0, 1)
 
+OXR, OYR = PANELS["R"][0], PANELS["R"][1]
+MARY = [(1553 - OXR, 345 - OYR, 75, 120, 0.035, 2.0, 1.5, 1, 0.3),      # cabeça inclina
+        (1545 - OXR, 625 - OYR, 45, 20, 0.03, 1.5, 2.5, 2, 1.0),        # mãos sobre o coração
+        (1470 - OXR, 655 - OYR, 40, 20, 0.04, 2.0, 2.0, 2, 1.6),
+        (1640 - OXR, 660 - OYR, 40, 20, -0.04, 2.0, 2.0, 2, 0.8)]
+
 def panel_R(t):
     tp = 2 * math.pi * t / T
     # chamas do coração tremulando
@@ -157,7 +186,8 @@ def panel_R(t):
     head = np.exp(-(((xxR - hcx) / S(160)) ** 2 + ((yyR - hcy - S(40)) / S(200)) ** 2))
     dx = dx + 3.0 * math.sin(tp + 0.6) * head
     dy = dy + 1.5 * math.sin(tp + 2.0) * head
-    img = sample(R, yyR + dy, xxR + dx)
+    mx, my = local_moves(xxR, yyR, MARY, tp)
+    img = sample(R, yyR + dy + my, xxR + dx + mx)
     # raios do halo que giram e respiram devagar
     rays = 0.045 * np.sin(ang * 14 + tp) + 0.03 * np.sin(ang * 23 - tp * 2 + 0.8)
     img = img * (1 + (rays + 0.03 * ph(2, t)) [..., None] * halo_zone[..., None])
