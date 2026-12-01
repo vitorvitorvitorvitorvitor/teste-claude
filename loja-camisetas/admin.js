@@ -290,7 +290,8 @@
       ${F.select('Nível de animação', 'visual.animacoes', [['completas', 'Completas (cards em 3D, zoom nas fotos, produto voando para o carrinho)'], ['suaves', 'Suaves (só transições leves)'], ['desligadas', 'Desligadas']])}
       ${F.select('Troca dos banners', 'visual.transicaoBanner', [['deslizar', 'Deslizar para o lado'], ['esmaecer', 'Esmaecer (fade)'], ['zoom', 'Zoom suave']])}
       ${F.range('Tempo de cada banner', 'visual.tempoBanner', { min: 3, max: 15, def: 6, unit: ' s', hint: 'Banners com vídeo ficam pelo menos 8 s' })}
-      <p class="muted" style="font-size:12px;margin:0">Quem configurou o celular para reduzir movimento vê a loja sem animações.</p>
+      ${F.check('Usar animações suaves para quem ativou "reduzir movimento" no computador ou celular', 'visual.suavizarParaMenosMovimento')}
+      <p class="muted" style="font-size:12px;margin:0">Com essa opção ligada, essas pessoas veem as transições, mas sem efeito 3D nem zoom nas fotos.</p>
     </div>
     <p class="muted">Texturas, fundos e outras imagens ficam em <a href="#" data-go="imagens">Imagens e texturas</a>.</p>`;
   };

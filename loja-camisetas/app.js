@@ -142,7 +142,9 @@
     if (deco.tipo === 'imagem' && !deco.img) deco.tipo = 'renda';
     // Animações
     const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-    anim = reduce ? 'off' : ({ completas: 'full', suaves: 'soft', desligadas: 'off' }[V.animacoes] || 'full');
+    anim = { completas: 'full', suaves: 'soft', desligadas: 'off' }[V.animacoes] || 'full';
+    // Quem pediu "reduzir movimento" no sistema vê a versão suave (sem 3D e zoom), a menos que o painel diga o contrário
+    if (reduce && anim === 'full' && V.suavizarParaMenosMovimento !== false) anim = 'soft';
     document.body.classList.remove('anim-full', 'anim-soft', 'anim-off');
     document.body.classList.add('anim-' + anim);
     // Rodapé com imagem

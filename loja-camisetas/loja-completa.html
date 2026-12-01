@@ -441,9 +441,6 @@ dialog.modal::backdrop { background: rgba(0,0,0,.7); backdrop-filter: blur(3px);
 .mobile-search .search { width: 100%; height: 40px; }
 @media (max-width: 760px) { .mobile-search.is-open { display: block; } }
 
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation: none !important; transition: none !important; }
-}
 
 .show-sm { display: none !important; }
 @media (max-width: 760px) { .show-sm { display: inline-grid !important; } .header:has(.mobile-search.is-open) { background: var(--accent); } .header:has(.mobile-search.is-open) .bar { color: var(--accent-ink); } }
@@ -2058,7 +2055,9 @@ const Art = (() => {
     if (deco.tipo === 'imagem' && !deco.img) deco.tipo = 'renda';
     // Animações
     const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-    anim = reduce ? 'off' : ({ completas: 'full', suaves: 'soft', desligadas: 'off' }[V.animacoes] || 'full');
+    anim = { completas: 'full', suaves: 'soft', desligadas: 'off' }[V.animacoes] || 'full';
+    // Quem pediu "reduzir movimento" no sistema vê a versão suave (sem 3D e zoom), a menos que o painel diga o contrário
+    if (reduce && anim === 'full' && V.suavizarParaMenosMovimento !== false) anim = 'soft';
     document.body.classList.remove('anim-full', 'anim-soft', 'anim-off');
     document.body.classList.add('anim-' + anim);
     // Rodapé com imagem

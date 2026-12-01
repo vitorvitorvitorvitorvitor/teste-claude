@@ -428,9 +428,6 @@ dialog.modal::backdrop { background: rgba(0,0,0,.7); backdrop-filter: blur(3px);
 .mobile-search .search { width: 100%; height: 40px; }
 @media (max-width: 760px) { .mobile-search.is-open { display: block; } }
 
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation: none !important; transition: none !important; }
-}
 
 .show-sm { display: none !important; }
 @media (max-width: 760px) { .show-sm { display: inline-grid !important; } .header:has(.mobile-search.is-open) { background: var(--accent); } .header:has(.mobile-search.is-open) .bar { color: var(--accent-ink); } }
