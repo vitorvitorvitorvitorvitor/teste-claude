@@ -58,7 +58,7 @@ const Art = (() => {
       const lh = fs * 0.92;
       const start = y - ((design.lines.length - 1) * lh) / 2 + fs * 0.34;
       out += design.lines.map((l, i) =>
-        `<text x="${cx}" y="${start + i * lh}" text-anchor="middle" font-family="Red Hat Display, Arial Black, sans-serif" font-weight="900" font-size="${fs}" fill="${ink}" letter-spacing="${design.tracking || 0}">${esc(l)}</text>`
+        `<text x="${cx}" y="${start + i * lh}" text-anchor="middle" font-family="Fraunces, Georgia, serif" font-weight="900" font-size="${fs}" fill="${ink}" letter-spacing="${design.tracking || 0}">${esc(l)}</text>`
       ).join('');
     }
     return out;
@@ -122,28 +122,41 @@ const Art = (() => {
     </svg>`;
   }
 
-  /* Composição colorida para os banners (estrelas, raios, folhas) */
-  function confetti(seed, palette, count = 26) {
+  /* Renda (toalhinha de crochê) para fundos — inspirada na arte da marca */
+  function doily(cx, cy, R, color) {
+    const p = [];
+    const ring = (n, r, fn) => { for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; fn(cx + r * Math.cos(a), cy + r * Math.sin(a), (a * 180) / Math.PI, i); } };
+    p.push(`<circle cx="${cx}" cy="${cy}" r="${R * .08}" fill="none" stroke="${color}" stroke-width="${R * .02}"/>`);
+    ring(10, R * .2, (x, y, deg) => p.push(`<ellipse cx="${x}" cy="${y}" rx="${R * .1}" ry="${R * .035}" transform="rotate(${deg} ${x} ${y})" fill="${color}"/>`));
+    ring(40, R * .36, (x, y) => p.push(`<circle cx="${x}" cy="${y}" r="${R * .014}" fill="${color}"/>`));
+    p.push(`<circle cx="${cx}" cy="${cy}" r="${R * .44}" fill="none" stroke="${color}" stroke-width="${R * .012}" stroke-dasharray="${R * .03} ${R * .025}"/>`);
+    ring(18, R * .56, (x, y, deg) => p.push(`<path d="M${x} ${y}m${-R * .06} 0a${R * .06} ${R * .06} 0 1 0 ${R * .12} 0a${R * .06} ${R * .06} 0 1 0 ${-R * .12} 0" fill="none" stroke="${color}" stroke-width="${R * .014}" transform="rotate(${deg} ${x} ${y})"/>`));
+    ring(18, R * .56, (x, y) => p.push(`<circle cx="${x}" cy="${y}" r="${R * .015}" fill="${color}"/>`));
+    ring(60, R * .7, (x, y, deg, i) => p.push(`<rect x="${x - R * .012}" y="${y - R * .03}" width="${R * .024}" height="${R * .06}" rx="${R * .012}" transform="rotate(${deg} ${x} ${y})" fill="${color}" opacity="${i % 3 ? 1 : .5}"/>`));
+    ring(30, R * .84, (x, y) => p.push(`<circle cx="${x}" cy="${y}" r="${R * .022}" fill="${color}"/>`));
+    let d = '';
+    const n = 30;
+    for (let i = 0; i <= n; i++) {
+      const a = (i / n) * Math.PI * 2, r = R * .93;
+      const x = cx + r * Math.cos(a), y = cy + r * Math.sin(a);
+      d += i ? `A${R * .1} ${R * .1} 0 0 1 ${x} ${y}` : `M${x} ${y}`;
+    }
+    p.push(`<path d="${d}" fill="none" stroke="${color}" stroke-width="${R * .018}"/>`);
+    return p.join('');
+  }
+
+  /* Fundo com várias rendas espalhadas. colors[0] = cor da renda */
+  function banner(seed, colors, count = 6, opacity = .22) {
     let s = seed;
     const rnd = () => ((s = (s * 9301 + 49297) % 233280) / 233280);
     const items = [];
+    const cols = Math.ceil(Math.sqrt(count * 1.8));
     for (let i = 0; i < count; i++) {
-      const x = rnd() * 1600, y = rnd() * 900, r = rnd() * 360;
-      const sc = 0.6 + rnd() * 1.6, c = palette[Math.floor(rnd() * palette.length)];
-      const t = Math.floor(rnd() * 5);
-      let shape;
-      if (t === 0) shape = `<path d="M0 -40 L10 -10 L40 0 L10 10 L0 40 L-10 10 L-40 0 L-10 -10Z" fill="${c}"/>`;
-      else if (t === 1) shape = `<path d="M-8 -50 L22 -6 L4 -4 L14 50 L-24 2 L-4 0Z" fill="${c}"/>`;
-      else if (t === 2) shape = `<path d="M-40 0 A40 40 0 0 1 40 0" stroke="${c}" stroke-width="16" fill="none"/>`;
-      else if (t === 3) shape = `<path d="M0 34V0C0-22 14-34 36-36 0 22-14 36-36 36Z" fill="${c}"/>`;
-      else shape = `<g fill="${c}">${Array.from({ length: 12 }, (_, k) => `<rect x="${-30 + (k % 4) * 15}" y="${-22 + Math.floor(k / 4) * 15}" width="15" height="15" opacity="${(k + Math.floor(k / 4)) % 2 ? 0 : 1}"/>`).join('')}</g>`;
-      items.push(`<g transform="translate(${x} ${y}) rotate(${r}) scale(${sc})">${shape}</g>`);
+      const x = ((i % cols) + .5) * (1600 / cols) + (rnd() - .5) * 160;
+      const y = (Math.floor(i / cols) + .5) * (900 / Math.ceil(count / cols)) + (rnd() - .5) * 160;
+      items.push(doily(x, y, 170 + rnd() * 140, colors[i % colors.length]));
     }
-    return items.join('');
-  }
-
-  function banner(seed, palette, count) {
-    return `<svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="stroke:none">${confetti(seed, palette, count)}</svg>`;
+    return `<svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="stroke:none;opacity:${opacity}">${items.join('')}</svg>`;
   }
 
   return { garment, banner, ICONS };

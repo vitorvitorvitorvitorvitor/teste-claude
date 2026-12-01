@@ -1,5 +1,5 @@
 /* ==========================================================
-   Semear Store — lógica da loja (vitrine, produto, carrinho)
+   Loja RUAH — lógica da loja (vitrine, produto, carrinho)
    ========================================================== */
 (() => {
   const $ = (s, el = document) => el.querySelector(s);
@@ -16,8 +16,8 @@
   const state = {
     cat: 'todos',
     query: '',
-    cart: store.get('semear.cart', []),
-    coupon: store.get('semear.coupon', null),
+    cart: store.get('ruah.cart', []),
+    coupon: store.get('ruah.coupon', null),
     cep: null,
   };
 
@@ -66,19 +66,19 @@
   /* ---------- Banner principal ---------- */
   const SLIDES = [
     {
-      bg: '#101217', fg: '#f5f5f5', accent: '#f39a17', eyebrow: 'Coleção 2026',
-      title: 'Nova coleção <em>Raízes</em>', cta: 'Comprar agora', cat: 'todos',
-      product: 'moletom-raizes', color: 0, view: 'back', palette: ['#f39a17', '#3d5a3a', '#efe9dc', '#2a2f3a'],
+      bg: '#e9e3dc', fg: '#0f3244', accent: '#2e6a82', lace: '#12394b', eyebrow: 'Nova coleção',
+      title: 'Sopro de <em>vida</em>', cta: 'Comprar agora', cat: 'todos',
+      product: 'paz', color: 0, view: 'back',
     },
     {
-      bg: '#f39a17', fg: '#111', accent: '#fff', eyebrow: 'Lançamento',
+      bg: '#12394b', fg: '#ebe5de', accent: '#a9c7d2', lace: '#ebe5de', eyebrow: 'Lançamento', dark: true,
       title: 'Oversized <em>Luz do Mundo</em>', cta: 'Ver oversized', cat: 'oversized',
-      product: 'luz-do-mundo', color: 0, view: 'back', palette: ['#111', '#fff4e0', '#ffcf7a'],
+      product: 'luz-do-mundo', color: 1, view: 'back',
     },
     {
-      bg: '#3a2fd1', fg: '#fff', accent: '#d8f34a', eyebrow: 'Primeira compra',
-      title: 'Cupom <em>SEMEAR10</em>', cta: 'Usar meu cupom', cat: 'todos',
-      product: 'graca', color: 0, view: 'back', palette: ['#d8f34a', '#ff7ad9', '#f39a17', '#22c55e'],
+      bg: '#ddd5cb', fg: '#0f3244', accent: '#2e6a82', lace: '#12394b', eyebrow: 'Primeira compra',
+      title: 'Cupom <em>RUAH10</em>', cta: 'Usar meu cupom', cat: 'todos',
+      product: 'graca', color: 0, view: 'back',
     },
   ];
   let slideIdx = 0, slideTimer;
@@ -87,12 +87,12 @@
     $('#heroTrack').innerHTML = SLIDES.map((s, i) => {
       const p = byId[s.product];
       return `<article class="slide" style="--slide-bg:${s.bg};--slide-fg:${s.fg};--slide-accent:${s.accent}" aria-label="Slide ${i + 1} de ${SLIDES.length}">
-        <div class="slide__deco">${Art.banner(17 + i * 31, s.palette, 18)}</div>
+        <div class="slide__deco">${Art.banner(17 + i * 31, [s.lace], 6, s.dark ? .16 : .2)}</div>
         <div class="slide__content">
           <span class="slide__eyebrow">${s.eyebrow}</span>
           <h1>${s.title}</h1>
           <div class="slide__tee">${productImage(p, s.color, s.view, true)}</div>
-          <button class="btn btn--primary" data-cat="${s.cat}" ${i === 1 ? 'style="background:#111;color:#fff"' : ''}>${s.cta}</button>
+          <button class="btn btn--primary" data-cat="${s.cat}" ${s.dark ? 'style="background:#ebe5de;color:#12394b"' : ''}>${s.cta}</button>
         </div>
       </article>`;
     }).join('');
@@ -185,8 +185,18 @@
     }));
   }
 
+  /* Mosaico do Instagram (artes dos produtos até você ligar o feed real) */
+  function initInsta() {
+    const picks = ['paz', 'luz-do-mundo', 'amada', 'moletom-ide', 'graca', 'sal-da-terra'];
+    $('#instaGrid').innerHTML = picks.map((id, i) =>
+      `<a href="https://instagram.com/${STORE.instagram}" target="_blank" rel="noopener" class="insta__tile" aria-label="Ver no Instagram">
+        ${productImage(byId[id], i % 2, i % 3 ? 'back' : 'front')}
+        <span class="insta__hover"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r=".6" fill="currentColor"/></svg></span>
+      </a>`).join('');
+  }
+
   function initBrandBanner() {
-    $('#brandArt').innerHTML = Art.banner(7, ['#f39a17', '#d8f34a', '#6d4cff', '#ff7ad9', '#22c55e', '#fff'], 34);
+    $('#brandArt').innerHTML = Art.banner(7, ['#ebe5de'], 7, .14);
   }
 
   /* ---------- Menu lateral ---------- */
@@ -320,7 +330,7 @@
   }
 
   /* ---------- Carrinho ---------- */
-  function saveCart() { store.set('semear.cart', state.cart); store.set('semear.coupon', state.coupon); }
+  function saveCart() { store.set('ruah.cart', state.cart); store.set('ruah.coupon', state.coupon); }
 
   function addToCart(id, color, size, qty) {
     const key = `${id}|${color}|${size}`;
@@ -474,8 +484,8 @@
     $('#scrim').addEventListener('click', closeDrawers);
     $('#sizeGuide').addEventListener('click', (e) => { if (e.target.id === 'sizeGuide') e.target.close(); });
 
-    if (!store.get('semear.cookies', false)) $('#cookie').hidden = false;
-    $('#cookieOk').addEventListener('click', () => { $('#cookie').hidden = true; store.set('semear.cookies', true); });
+    if (!store.get('ruah.cookies', false)) $('#cookie').hidden = false;
+    $('#cookieOk').addEventListener('click', () => { $('#cookie').hidden = true; store.set('ruah.cookies', true); });
   }
 
   initHeader();
@@ -484,6 +494,7 @@
   renderGrid();
   renderRail();
   initBrandBanner();
+  initInsta();
   initMenu();
   initProductModal();
   initCart();
