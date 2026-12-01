@@ -1,6 +1,6 @@
-# Semear Store — loja de camisetas
+# Loja RUAH — loja de camisetas
 
-Site de loja virtual de camisetas no estilo streetwear: tema escuro, laranja como cor de destaque, faixa de cupom rolando no topo, vitrine com selo de desconto e preço parcelado, carrinho lateral e finalização do pedido pelo WhatsApp.
+Site da Loja RUAH (Instagram [@missao_ruah](https://instagram.com/missao_ruah)), na identidade visual da marca: fundo de linho, azul petróleo, textura de renda e a logo da pomba em SVG (`logo.svg`). Tem faixa de cupom rolando no topo, vitrine com selo de desconto e preço parcelado, carrinho lateral e finalização do pedido pelo WhatsApp.
 
 Ele é só HTML, CSS e JavaScript: não precisa instalar nada nem ter servidor.
 
@@ -54,4 +54,12 @@ Como é um site estático, dá para publicar de graça no GitHub Pages, Netlify 
 
 - O frete é uma **estimativa por região do CEP**, não uma consulta real aos Correios.
 - Não há pagamento online: o pedido é fechado pelo WhatsApp. Para receber por cartão ou PIX automático, dá para integrar Mercado Pago ou PagSeguro, ou migrar o catálogo para uma plataforma como Nuvemshop ou Shopify.
-- A marca "Semear", os textos, os contatos e o CNPJ são fictícios. Troque pelos seus.
+- WhatsApp, e-mail, endereço e CNPJ do rodapé são de exemplo. Troque pelos seus.
+
+## Arquivo único
+
+`loja-completa.html` é o site inteiro num arquivo só, para mandar para alguém ou abrir direto. Ele é gerado a partir dos outros arquivos. Depois de editar, gere de novo com:
+
+```bash
+python3 build.py
+```
