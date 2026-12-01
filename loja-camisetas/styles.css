@@ -441,13 +441,13 @@ dialog.modal::backdrop { background: rgba(0,0,0,.7); backdrop-filter: blur(3px);
    ========================================================== */
 body { background: var(--bg) var(--paper); }
 .header { color: var(--text); }
-.header.is-solid { background: rgba(235,229,222,.94) var(--paper); backdrop-filter: blur(8px); box-shadow: 0 1px 0 var(--line), 0 10px 30px rgba(15,50,68,.08); }
+.header.is-solid { background: color-mix(in srgb, var(--bg) 94%, transparent) var(--paper); backdrop-filter: blur(8px); box-shadow: 0 1px 0 var(--line), 0 10px 30px rgba(15,50,68,.08); }
 .marquee, .header.is-solid .marquee { background: var(--marquee); color: var(--accent-ink); }
 .marquee__track { font-size: 12px; letter-spacing: .14em; font-weight: 700; }
 .bar, .header.is-solid .bar { color: var(--text); }
 .header:has(.mobile-search.is-open) { background: var(--bg); }
 .header:has(.mobile-search.is-open) .bar { color: var(--text); }
-.search { background: rgba(255,255,255,.4); }
+.search { background: color-mix(in srgb, var(--surface) 50%, transparent); }
 
 .logo { width: auto; display: flex; align-items: center; gap: 10px; color: var(--accent); }
 .logo__mark { width: 46px; height: 46px; }
@@ -461,7 +461,7 @@ body { background: var(--bg) var(--paper); }
 .slide h1 { font-family: var(--serif); font-weight: 700; text-transform: none; letter-spacing: -.01em; line-height: .95; }
 .slide h1 em { font-style: italic; font-weight: 500; }
 .slide__tee { filter: drop-shadow(0 24px 30px rgba(15,50,68,.28)); }
-.hero__arrow { background: rgba(244,240,234,.7); color: var(--text); }
+.hero__arrow { background: color-mix(in srgb, var(--surface) 70%, transparent); color: var(--text); }
 .hero__dots button { background: rgba(15,50,68,.25); }
 .hero__dots button.is-active { background: var(--accent); }
 
@@ -507,12 +507,12 @@ body { background: var(--bg) var(--paper); }
 .scrim { background: rgba(9,41,56,.45); }
 dialog.modal { background: var(--surface); }
 dialog.modal::backdrop { background: rgba(9,41,56,.55); }
-.modal__close { background: rgba(244,240,234,.85); color: var(--text); }
+.modal__close { background: color-mix(in srgb, var(--surface) 85%, transparent); color: var(--text); }
 .pm__gallery { background: var(--surface-2); }
 .pm__name { font-family: var(--serif); font-weight: 700; text-transform: none; }
 .pm__cat { color: var(--accent-2); }
 .pm__price .now { color: var(--accent); }
-.field-row input, .search-like { background: #fff; }
+.field-row input, .search-like { background: var(--surface); }
 .ship-opt { background: var(--bg); }
 .sg th { color: var(--accent-2); }
 .cookie { background: var(--surface); border-color: var(--line); box-shadow: 0 16px 40px rgba(15,50,68,.18); }
@@ -520,7 +520,7 @@ dialog.modal::backdrop { background: rgba(9,41,56,.55); }
 .totals .pix { color: var(--accent-2); }
 .ship-bar b { color: var(--accent-2); }
 .ship-bar__fill { background: var(--accent-2); }
-.qty { background: #fff; }
+.qty { background: var(--surface); }
 .pm__thumbs button.is-active { border-color: var(--accent); }
 .swatch { box-shadow: inset 0 0 0 3px var(--surface); }
 .swatch.is-active { border-color: var(--accent); }
@@ -536,3 +536,12 @@ dialog.modal::backdrop { background: rgba(9,41,56,.55); }
 .logo .logo__mark { width: 46px; height: 46px; }
 .brand-banner__logo { border: 0; padding: 0; background: none; transform: none; border-radius: 0; }
 @media (max-width: 760px) { .logo .logo__mark { width: 38px; height: 38px; } }
+
+/* ===== Recursos usados pelo painel ===== */
+[hidden] { display: none !important; }
+img.logo__mark, img.brand-banner__logo, img.insta__mark, .footer__logo img { object-fit: contain; display: block; }
+.footer__logo img { width: 84px; height: 84px; }
+body.no-lace .slide__deco, body.no-lace .brand-banner__art { display: none; }
+.slide--photo { padding-top: calc(var(--header-h) + 10px); }
+.slide__bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.slide__shade { position: absolute; inset: 0; background: linear-gradient(180deg, transparent 20%, var(--shade) 120%); opacity: .55; }

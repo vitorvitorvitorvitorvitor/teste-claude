@@ -6,13 +6,13 @@ Ele é só HTML, CSS e JavaScript: não precisa instalar nada nem ter servidor.
 
 ## Como abrir
 
-Abra o `index.html` no navegador. Ou, para testar como um site de verdade:
+Abra o `index.html` no navegador para ver a loja e o `admin.html` para editar. Ou, para testar como um site de verdade:
 
 ```bash
 python3 -m http.server 8000
 ```
 
-Depois acesse http://localhost:8000.
+Depois acesse http://localhost:8000 (loja) e http://localhost:8000/admin.html (painel).
 
 ## O que tem
 
@@ -25,26 +25,40 @@ Depois acesse http://localhost:8000.
 - Finalização que manda o pedido completo para o WhatsApp da loja
 - Aviso de cookies, botão flutuante de WhatsApp e layout pensado para celular
 
-## Como personalizar
+## Como personalizar: painel da loja
 
-| Quero mudar…                                   | Onde                                     |
-|------------------------------------------------|------------------------------------------|
-| WhatsApp, parcelas, % do PIX, frete grátis, cupons, texto da faixa | `STORE`, no início de `products.js` |
-| Produtos, preços, cores, tamanhos, esgotados   | lista `PRODUCTS` em `products.js`         |
-| Cores da marca e fontes                        | variáveis `:root` no topo de `styles.css` |
-| Slides do banner                               | lista `SLIDES` em `app.js`                |
-| Contatos, endereço e CNPJ do rodapé            | `index.html`, seção "Rodapé"              |
-| Valores de frete por região                    | lista `REGIONS` em `app.js`               |
+Abra o **`admin.html`** no navegador. É um painel parecido com o da Nuvemshop, com prévia ao vivo (computador e celular), onde você muda sem mexer em código:
 
-### Usar fotos reais
+- **Produtos:** fotos (envio direto do computador ou celular), nome, preço, preço riscado, descrição, categoria, tamanhos, tamanhos esgotados, cores (com foto por cor), selo NOVO e ordem na vitrine
+- **Categorias:** criar, renomear, reordenar e excluir
+- **Banners:** foto ou arte com renda, frases, botão, cores e ordem
+- **Visual e logo:** logo, cores (com paletas prontas), fontes e texturas
+- **Textos:** títulos, faixa da marca, vantagens e aviso de cookies
+- **Cupons:** % de desconto, valor em R$ ou frete grátis
+- **Loja e contato:** WhatsApp que recebe os pedidos, redes sociais, parcelas, desconto no PIX, frete grátis e faixa do topo
 
-Enquanto a loja não tem fotos, as peças são desenhadas em SVG (`art.js`). Para usar fotos, coloque os arquivos numa pasta `img/` e adicione `images` ao produto. A primeira foto é a frente e a segunda, as costas:
+As alterações ficam salvas como rascunho **no navegador onde você editou**. Para levá-las à loja no ar:
 
-```js
-{ id: 'sal-da-terra', name: 'T-shirt Sal da Terra', images: ['img/sal-frente.jpg', 'img/sal-costas.jpg'], ... }
-```
+1. No painel, vá em **Publicar** e clique em **Baixar loja-dados.js**.
+2. Substitua o `loja-dados.js` da pasta do site pelo arquivo baixado.
+3. Envie a pasta de novo para a hospedagem.
 
-Fotos em formato retrato 2:3 (por exemplo 1000×1500) ficam melhores.
+Dicas:
+
+- Use **Baixar cópia de segurança** de vez em quando: se você limpar os dados do navegador, o rascunho se perde.
+- Para editar de outro computador, use **Importar arquivo** com o `loja-dados.js` atual ou com uma cópia de segurança.
+- As fotos vão dentro do `loja-dados.js`, já redimensionadas. Muitas fotos deixam o arquivo pesado; umas 3 por produto são suficientes.
+- O painel não tem senha, mas também não altera a loja no ar sozinho: quem abrir `admin.html` só muda a cópia no próprio navegador. Se preferir, não envie `admin.html`, `admin.js` e `admin.css` para a hospedagem e use o painel só no seu computador.
+
+### Arquivos
+
+| Arquivo | O que é |
+|---|---|
+| `index.html` | A loja |
+| `loja-dados.js` | Todos os dados da loja (gerado pelo painel) |
+| `admin.html`, `admin.js`, `admin.css` | O painel |
+| `app.js`, `art.js`, `styles.css` | Funcionamento e visual da loja (não precisa mexer) |
+| `logo.svg` | Logo original da marca |
 
 ## Colocar no ar
 

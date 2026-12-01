@@ -159,5 +159,22 @@ const Art = (() => {
     return `<svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="stroke:none;opacity:${opacity}">${items.join('')}</svg>`;
   }
 
-  return { garment, banner, ICONS };
+  /* Fontes do Google que o painel oferece (nome → parâmetro da URL) */
+  const FONTS = {
+    'Fraunces': 'Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,700;0,9..144,900;1,9..144,500',
+    'Playfair Display': 'Playfair+Display:ital,wght@0,500;0,700;0,900;1,500',
+    'Cormorant Garamond': 'Cormorant+Garamond:ital,wght@0,500;0,700;1,500',
+    'DM Serif Display': 'DM+Serif+Display:ital@0;1',
+    'Lora': 'Lora:ital,wght@0,500;0,700;1,500',
+    'Red Hat Display': 'Red+Hat+Display:ital,wght@0,400;0,500;0,700;0,900;1,500',
+    'Inter': 'Inter:wght@400;500;700;900',
+    'Montserrat': 'Montserrat:ital,wght@0,400;0,500;0,700;0,900;1,500',
+    'Poppins': 'Poppins:ital,wght@0,400;0,500;0,700;0,900;1,500',
+    'Nunito': 'Nunito:ital,wght@0,400;0,600;0,800;1,600',
+    'Bebas Neue': 'Bebas+Neue',
+    'Archivo Black': 'Archivo+Black',
+    'Caveat': 'Caveat:wght@500;700',
+  };
+
+  return { garment, banner, ICONS, FONTS };
 })();

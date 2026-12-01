@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Painel da loja</title>
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link id="sampleFonts" rel="stylesheet">
+<link rel="stylesheet" href="admin.css">
+</head>
+<body>
+
+<header class="top">
+  <div class="top__brand">
+    <img src="logo.svg" alt="" class="top__logo">
+    <div>
+      <b id="topName">Painel da loja</b>
+      <span id="status" class="status">Carregando…</span>
+    </div>
+  </div>
+  <div class="top__actions">
+    <button class="btn btn--ghost only-narrow" id="togglePreview">Ver prévia</button>
+    <a class="btn btn--ghost hide-narrow" href="index.html" target="_blank" rel="noopener">Abrir loja ↗</a>
+    <button class="btn btn--primary" data-go="publicar">Publicar</button>
+  </div>
+</header>
+
+<div class="layout">
+  <nav class="side" id="side" aria-label="Seções do painel">
+    <button data-go="inicio"><svg viewBox="0 0 24 24"><path d="M3 11 12 4l9 7v9h-6v-6H9v6H3z"/></svg>Início</button>
+    <button data-go="produtos"><svg viewBox="0 0 24 24"><path d="M8 3 3 6l2 5 2-1v11h10V10l2 1 2-5-5-3a4 4 0 0 1-8 0Z"/></svg>Produtos</button>
+    <button data-go="categorias"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>Categorias</button>
+    <button data-go="banners"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 16 5-5 4 4 3-3 6 6"/><circle cx="16" cy="9" r="1.5"/></svg>Banners</button>
+    <button data-go="visual"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18c1.5 0 2-1 2-2s-1-1.5-1-2.5 1-1.5 2-1.5h2a4 4 0 0 0 4-4c0-4.5-4-8-9-8Z"/><circle cx="7.5" cy="11" r="1.2"/><circle cx="10.5" cy="7" r="1.2"/><circle cx="15" cy="7.5" r="1.2"/></svg>Visual e logo</button>
+    <button data-go="textos"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h13"/></svg>Textos</button>
+    <button data-go="cupons"><svg viewBox="0 0 24 24"><path d="M3 9V6h18v3a3 3 0 0 0 0 6v3H3v-3a3 3 0 0 0 0-6Z"/><path d="M14 6v12" stroke-dasharray="2 2"/></svg>Cupons</button>
+    <button data-go="loja"><svg viewBox="0 0 24 24"><path d="M4 9h16l-1-5H5zM5 9v11h14V9"/><path d="M10 20v-6h4v6"/></svg>Loja e contato</button>
+    <button data-go="publicar"><svg viewBox="0 0 24 24"><path d="M12 16V4m0 0-4 4m4-4 4 4"/><path d="M4 16v4h16v-4"/></svg>Publicar</button>
+  </nav>
+
+  <main class="editor" id="editor"></main>
+
+  <section class="preview" id="previewPane" aria-label="Prévia da loja">
+    <div class="preview__bar">
+      <span>Prévia ao vivo</span>
+      <div class="seg">
+        <button class="is-active" data-device="desktop">Computador</button>
+        <button data-device="mobile">Celular</button>
+      </div>
+      <button class="btn btn--ghost btn--sm only-narrow" id="closePreview">Fechar</button>
+    </div>
+    <div class="preview__stage" id="stage">
+      <iframe id="frame" title="Prévia da loja"></iframe>
+    </div>
+  </section>
+</div>
+
+<input type="file" id="importFile" accept=".js,.json,application/json,text/javascript" hidden>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="loja-dados.js"></script>
+<script src="art.js"></script>
+<script src="admin.js"></script>
+</body>
+</html>

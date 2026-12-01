@@ -1,0 +1,712 @@
+/* ==========================================================
+   Painel da loja (admin.html)
+   Edita os dados da loja com prévia ao vivo. As mudanças ficam
+   salvas como rascunho neste navegador; "Publicar" gera um novo
+   loja-dados.js para subir na hospedagem.
+   ========================================================== */
+(() => {
+  const $ = (s, el = document) => el.querySelector(s);
+  const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const clone = (o) => JSON.parse(JSON.stringify(o));
+  const brl = (v) => (Number(v) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  const slug = (s) => String(s || 'item').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'item';
+
+  const PUBLISHED = clone(window.LOJA_DADOS || {});
+  let data = clone(PUBLISHED);
+  const view = { section: 'inicio', product: null, query: '' };
+  const focus = { open: null, slide: null };
+
+  /* ---------- Rascunho (IndexedDB, com localStorage de reserva) ---------- */
+  const draft = {
+    db: null,
+    async open() {
+      if (this.db) return this.db;
+      this.db = await new Promise((res, rej) => {
+        const r = indexedDB.open('loja-painel', 1);
+        r.onupgradeneeded = () => r.result.createObjectStore('kv');
+        r.onsuccess = () => res(r.result);
+        r.onerror = () => rej(r.error);
+      });
+      return this.db;
+    },
+    async get() {
+      try {
+        const db = await this.open();
+        return await new Promise((res) => { const q = db.transaction('kv').objectStore('kv').get('draft'); q.onsuccess = () => res(q.result || null); q.onerror = () => res(null); });
+      } catch { try { return JSON.parse(localStorage.getItem('loja-painel-draft')); } catch { return null; } }
+    },
+    async set(v) {
+      try {
+        const db = await this.open();
+        await new Promise((res, rej) => { const t = db.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, 'draft'); t.oncomplete = res; t.onerror = () => rej(t.error); });
+        return true;
+      } catch {
+        try { localStorage.setItem('loja-painel-draft', JSON.stringify(v)); return true; } catch { return false; }
+      }
+    },
+    async clear() { try { const db = await this.open(); db.transaction('kv', 'readwrite').objectStore('kv').delete('draft'); } catch {} try { localStorage.removeItem('loja-painel-draft'); } catch {} },
+  };
+
+  /* ---------- Caminhos (ex.: "produtos.2.nome") ---------- */
+  function get(path, obj = data) { return path.split('.').reduce((o, k) => (o == null ? undefined : o[k]), obj); }
+  function set(path, value) {
+    const keys = path.split('.');
+    let o = data;
+    keys.slice(0, -1).forEach((k, i) => { if (o[k] == null) o[k] = /^\d+$/.test(keys[i + 1]) ? [] : {}; o = o[k]; });
+    o[keys[keys.length - 1]] = value;
+  }
+
+  /* ---------- Salvamento e prévia ---------- */
+  let saveTimer, previewTimer, lastScroll = 0;
+  function changed({ preview = true, rerender = false } = {}) {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(async () => {
+      const ok = await draft.set(data);
+      updateStatus(ok);
+    }, 500);
+    if (preview) { clearTimeout(previewTimer); previewTimer = setTimeout(reloadPreview, 450); }
+    if (rerender) render();
+    $('#topName').textContent = `Painel · ${(data.loja || {}).nome || 'Minha loja'}`;
+  }
+  function isDirty() { return JSON.stringify(data) !== JSON.stringify(PUBLISHED); }
+  function updateStatus(ok = true) {
+    const s = $('#status');
+    if (!ok) { s.textContent = 'Não foi possível salvar o rascunho (imagens grandes demais?)'; s.classList.add('dirty'); return; }
+    const dirty = isDirty();
+    s.classList.toggle('dirty', dirty);
+    s.textContent = dirty ? 'Rascunho salvo · alterações ainda não publicadas' : 'Tudo publicado';
+  }
+
+  const frame = $('#frame');
+  function reloadPreview() { frame.src = 'index.html?preview=1&r=' + Date.now(); }
+  window.addEventListener('message', (e) => {
+    if (e.source !== frame.contentWindow || !e.data) return;
+    if (e.data.type === 'ruah:ready') {
+      frame.contentWindow.postMessage({ type: 'ruah:data', data, scroll: focus.slide != null ? 0 : lastScroll, open: focus.open, slide: focus.slide }, '*');
+    } else if (e.data.type === 'ruah:scroll') lastScroll = e.data.y;
+  });
+
+  /* ---------- Imagens ---------- */
+  function readFile(file, as = 'dataURL') {
+    return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; as === 'text' ? r.readAsText(file) : r.readAsDataURL(file); });
+  }
+  async function processImage(file, { max = 1400, png = false } = {}) {
+    if (file.type === 'image/svg+xml') return readFile(file);
+    const url = await readFile(file);
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+    const k = Math.min(1, max / Math.max(img.width, img.height));
+    const c = document.createElement('canvas');
+    c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    return png ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', 0.85);
+  }
+
+  /* ---------- Campos ---------- */
+  const hint = (o) => (o.hint ? `<small>${o.hint}</small>` : '');
+  const F = {
+    text: (label, path, o = {}) => `<label class="field"><span>${label}</span><input type="text" data-path="${path}" value="${esc(get(path))}" placeholder="${esc(o.ph || '')}">${hint(o)}</label>`,
+    num: (label, path, o = {}) => `<label class="field"><span>${label}</span><input type="number" data-path="${path}" data-type="num" step="${o.step || 'any'}" min="${o.min ?? ''}" value="${esc(get(path) ?? '')}" placeholder="${esc(o.ph || '')}">${hint(o)}</label>`,
+    area: (label, path, o = {}) => `<label class="field"><span>${label}</span><textarea data-path="${path}" rows="${o.rows || 3}" placeholder="${esc(o.ph || '')}">${esc(get(path))}</textarea>${hint(o)}</label>`,
+    select: (label, path, options, o = {}) => `<label class="field"><span>${label}</span><select data-path="${path}" ${o.type ? `data-type="${o.type}"` : ''} ${o.rr ? 'data-rr' : ''}>${options.map(([v, l]) => `<option value="${esc(v)}" ${String(get(path) ?? '') === String(v) ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>${hint(o)}</label>`,
+    check: (label, path, o = {}) => {
+      const v = get(path);
+      const on = v === true || (v === undefined && o.def !== false);
+      return `<label class="check"><input type="checkbox" data-path="${path}" data-type="bool" ${on ? 'checked' : ''} ${o.rr ? 'data-rr' : ''}>${label}</label>`;
+    },
+    list: (label, path, o = {}) => `<label class="field"><span>${label}</span><input type="text" data-path="${path}" data-type="list" value="${esc((get(path) || []).join(', '))}" placeholder="${esc(o.ph || '')}" ${o.rr ? 'data-rr' : ''}>${hint(o)}</label>`,
+    color: (label, path, o = {}) => `<label class="field"><span>${label}</span><div class="color"><input type="color" data-path="${path}" value="${esc(get(path) || '#000000')}"><input type="text" data-path="${path}" value="${esc(get(path) || '')}" maxlength="7"></div>${hint(o)}</label>`,
+  };
+  const ic = {
+    up: '<svg viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></svg>',
+    down: '<svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>',
+    left: '<svg viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg>',
+    copy: '<svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg>',
+    trash: '<svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>',
+    eye: '<svg viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>',
+    back: '<svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg>',
+  };
+  const listBtns = (kind, i, n, extra = '') =>
+    `${extra}<button class="icon" data-act="${kind}-up" data-i="${i}" title="Subir" ${i === 0 ? 'disabled' : ''}>${ic.up}</button><button class="icon" data-act="${kind}-down" data-i="${i}" title="Descer" ${i === n - 1 ? 'disabled' : ''}>${ic.down}</button><button class="icon" data-act="${kind}-dup" data-i="${i}" title="Duplicar">${ic.copy}</button><button class="icon danger" data-act="${kind}-del" data-i="${i}" title="Excluir">${ic.trash}</button>`;
+
+  const CAT_OPTS = () => (data.categorias || []).map((c) => [c.id, c.nome]);
+  const MODELOS = [['camiseta', 'Camiseta / T-shirt'], ['oversized', 'Oversized'], ['babylook', 'Baby look'], ['moletom', 'Moletom'], ['infantil', 'Infantil']];
+  const ICONES = [['', 'Sem ícone'], ['dove', 'Pomba'], ['cross', 'Cruz'], ['heart', 'Coração'], ['leaf', 'Broto / folha'], ['sun', 'Sol'], ['fish', 'Peixe (Ichthys)'], ['star', 'Estrela'], ['crown', 'Coroa']];
+  const FONT_OPTS = () => Object.keys(Art.FONTS).map((f) => [f, f]);
+  const PRESETS = [
+    ['RUAH (linho e petróleo)', '#ebe5de', '#0f3244', '#12394b', '#2e6a82'],
+    ['Noite e dourado', '#101519', '#f2efe9', '#d9b26a', '#e8cf98'],
+    ['Areia e terracota', '#f3ece2', '#3b2a22', '#b65a3a', '#8a4a2e'],
+    ['Branco e preto', '#ffffff', '#111111', '#111111', '#555555'],
+    ['Verde oliva', '#eef0e6', '#263222', '#4b5a3c', '#6f7f55'],
+    ['Rosa antigo', '#f6ece9', '#3d2328', '#9c5a63', '#c07f86'],
+  ];
+
+  /* ---------- Miniatura de produto ---------- */
+  function thumb(p) {
+    const c = (p.cores || [])[0] || { cor: '#efe9dc', corEstampa: '#12394b' };
+    const foto = c.foto || (p.fotos || [])[0];
+    if (foto) return `<img src="${esc(foto)}" alt="">`;
+    const d = (e, side) => {
+      if (!e || (!e.icone && !e.texto)) return null;
+      const lines = e.texto ? e.texto.split('\n').filter(Boolean) : null;
+      return { icon: e.icone || null, iconSize: Number(e.tamanhoIcone) || (side === 'f' ? .3 : (lines ? .55 : .7)), lines, size: Number(e.tamanhoTexto) || (side === 'f' ? 9 : 16), big: !!e.grande };
+    };
+    const est = p.estampa || {};
+    return Art.garment({ kind: p.modelo || p.categoria, color: c.cor, ink: c.corEstampa, bg: p.corFundoFoto || '#d8d0c5', design: { front: d(est.frente, 'f'), back: d(est.costas, 'b') }, view: 'back' });
+  }
+
+  /* ---------- Seções ---------- */
+  const S = {};
+
+  S.inicio = () => {
+    const n = (data.produtos || []).length;
+    const semFoto = (data.produtos || []).filter((p) => !(p.fotos || []).length).length;
+    return `
+      <h1 class="h1">Olá! 👋</h1>
+      <p class="lead">Aqui você personaliza a loja inteira sem mexer em código. Tudo o que você muda aparece na prévia ao lado.</p>
+      ${isDirty() ? '<div class="notice">Você tem alterações que ainda não foram publicadas. Quando terminar, vá em <b>Publicar</b>.</div>' : ''}
+      <div class="stats">
+        <div class="stat"><b>${n}</b><span>produtos</span></div>
+        <div class="stat"><b>${(data.banners || []).length}</b><span>banners</span></div>
+        <div class="stat"><b>${(data.cupons || []).length}</b><span>cupons</span></div>
+      </div>
+      ${semFoto ? `<div class="notice">${semFoto} produto(s) ainda usam a ilustração automática. Envie fotos reais em <b>Produtos</b>.</div>` : ''}
+      <div class="quick">
+        <button data-act="prod-new"><b>+ Adicionar produto</b><span>Foto, preço, cores e tamanhos</span></button>
+        <button data-go="banners"><b>Trocar banners</b><span>Imagens e frases do topo</span></button>
+        <button data-go="visual"><b>Cores, fontes e logo</b><span>Deixe com a cara da marca</span></button>
+        <button data-go="loja"><b>WhatsApp e contato</b><span>Para onde vão os pedidos</span></button>
+      </div>
+      <div class="card" style="margin-top:16px">
+        <h2 class="card__title">Como funciona</h2>
+        <ol class="steps">
+          <li>Edite o que quiser nas seções do menu. Tudo fica salvo automaticamente <b>neste navegador</b> como rascunho.</li>
+          <li>Confira na prévia (computador e celular).</li>
+          <li>Em <b>Publicar</b>, baixe o arquivo <code>loja-dados.js</code> e envie para a hospedagem no lugar do antigo. Pronto: a loja no ar é atualizada.</li>
+        </ol>
+      </div>`;
+  };
+
+  S.loja = () => `
+    <h1 class="h1">Loja e contato</h1>
+    <p class="lead">Nome, WhatsApp que recebe os pedidos, redes sociais e regras de pagamento.</p>
+    <div class="card">
+      <h2 class="card__title">Identificação</h2>
+      ${F.text('Nome da loja', 'loja.nome')}
+      ${F.text('WhatsApp que recebe os pedidos', 'loja.whatsapp', { ph: '5511999999999', hint: 'Só números, com 55 + DDD. Ex.: 5511987654321' })}
+      ${F.text('Telefone exibido no rodapé', 'loja.telefone', { ph: '(11) 98765-4321' })}
+      <div class="grid2">${F.text('E-mail', 'loja.email')}${F.text('CNPJ', 'loja.cnpj', { hint: 'Deixe vazio para não mostrar' })}</div>
+      ${F.text('Endereço', 'loja.endereco', { hint: 'Deixe vazio para não mostrar' })}
+    </div>
+    <div class="card">
+      <h2 class="card__title">Redes sociais <small>só o @, sem link</small></h2>
+      <div class="grid2">${F.text('Instagram', 'loja.instagram', { ph: 'missao_ruah' })}${F.text('TikTok', 'loja.tiktok')}</div>
+      ${F.text('YouTube', 'loja.youtube')}
+    </div>
+    <div class="card">
+      <h2 class="card__title">Pagamento e frete</h2>
+      <div class="grid2">
+        ${F.num('Parcelas sem juros', 'loja.parcelas', { min: 1, step: 1 })}
+        ${F.num('Desconto no PIX (%)', 'loja.descontoPix', { min: 0, step: 1, hint: '0 = sem desconto' })}
+      </div>
+      ${F.num('Frete grátis a partir de (R$)', 'loja.freteGratisAcima', { min: 0, step: 1, hint: '0 = sem frete grátis' })}
+      ${F.list('Formas de pagamento (rodapé)', 'loja.pagamentos', { hint: 'Separe por vírgula' })}
+      ${F.text('Faixa no topo do site', 'loja.faixa', { hint: 'Deixe vazio para esconder a faixa' })}
+    </div>`;
+
+  S.visual = () => {
+    const V = data.visual || {};
+    return `
+    <h1 class="h1">Visual e logo</h1>
+    <p class="lead">Cores, fontes, logo e texturas da loja.</p>
+    <div class="card">
+      <h2 class="card__title">Logo</h2>
+      <div class="row" style="gap:14px;align-items:flex-start">
+        <div class="logo-prev"><img src="${esc(V.logo || 'logo.svg')}" alt="Logo atual"></div>
+        <div style="flex:1">
+          <label class="upload upload--wide">Enviar nova logo<br><span class="muted" style="font-weight:400">SVG ou PNG com fundo transparente</span><input type="file" accept="image/*" data-upload="logo" data-path="visual.logo"></label>
+          ${V.logo ? '<button class="btn btn--ghost btn--sm" data-act="logo-reset" style="margin-top:8px">Voltar para a logo original</button>' : ''}
+        </div>
+      </div>
+      <div style="margin-top:14px">
+        ${F.check('Mostrar o nome ao lado da logo', 'visual.mostrarNomeAoLadoDaLogo')}
+        <div class="grid2">${F.text('Texto pequeno', 'visual.logoTextoPequeno', { ph: 'LOJA' })}${F.text('Nome', 'visual.logoTexto', { ph: 'RUAH' })}</div>
+      </div>
+    </div>
+    <div class="card">
+      <h2 class="card__title">Cores</h2>
+      <div class="presets">${PRESETS.map((p, i) => `<button class="preset" data-act="preset" data-i="${i}"><i>${p.slice(1).map((c) => `<b style="background:${c}"></b>`).join('')}</i>${p[0]}</button>`).join('')}</div>
+      <div class="grid2">
+        ${F.color('Fundo', 'visual.corFundo')}
+        ${F.color('Textos', 'visual.corTexto')}
+        ${F.color('Cor principal', 'visual.corPrincipal', { hint: 'Botões, faixa do topo, rodapé' })}
+        ${F.color('Cor de destaque', 'visual.corDestaque', { hint: 'Detalhes e palavras em destaque' })}
+      </div>
+    </div>
+    <div class="card">
+      <h2 class="card__title">Fontes</h2>
+      ${F.select('Fonte dos títulos', 'visual.fonteTitulos', FONT_OPTS(), { rr: true })}
+      <div class="font-sample" style="font-family:'${esc(V.fonteTitulos)}'">Sopro de vida</div>
+      ${F.select('Fonte dos textos', 'visual.fonteTexto', FONT_OPTS(), { rr: true })}
+      <div class="font-sample" style="font-family:'${esc(V.fonteTexto)}';font-size:15px">Camiseta oversized em algodão · R$ 129,90</div>
+    </div>
+    <div class="card">
+      <h2 class="card__title">Texturas</h2>
+      ${F.check('Textura de papel/linho no fundo', 'visual.texturaPapel')}
+      ${F.check('Rendas decorativas nos banners', 'visual.texturaRenda')}
+    </div>`;
+  };
+
+  S.textos = () => `
+    <h1 class="h1">Textos</h1>
+    <p class="lead">Títulos e frases que aparecem pela loja.</p>
+    <div class="card">
+      <h2 class="card__title">Títulos das seções</h2>
+      ${F.text('Título da vitrine', 'textos.tituloVitrine')}
+      ${F.text('Título do carrossel de lançamentos', 'textos.tituloLancamentos')}
+      ${F.text('Chamada do Instagram', 'textos.instagramChamada')}
+    </div>
+    <div class="card">
+      <h2 class="card__title">Faixa da marca <small>o bloco grande com a logo</small></h2>
+      ${F.text('Nome', 'textos.marcaNome')}
+      ${F.text('Frase', 'textos.marcaFrase')}
+    </div>
+    <div class="card">
+      <h2 class="card__title">Vantagens <small>4 itens antes do rodapé</small></h2>
+      ${[0, 1, 2, 3].map((i) => `<div class="grid2">${F.text(`Item ${i + 1}`, `textos.vantagens.${i}.titulo`)}${F.text('Detalhe', `textos.vantagens.${i}.texto`)}</div>`).join('')}
+    </div>
+    <div class="card">
+      <h2 class="card__title">Aviso de cookies</h2>
+      ${F.area('Texto', 'textos.avisoCookies', { hint: 'Deixe vazio para não mostrar o aviso' })}
+    </div>`;
+
+  S.cupons = () => {
+    const list = data.cupons || [];
+    return `
+    <h1 class="h1">Cupons de desconto</h1>
+    <p class="lead">O cliente digita o código no carrinho.</p>
+    ${list.map((c, i) => `
+      <div class="rep">
+        <div class="rep__head">${esc(c.codigo || 'Novo cupom')}<span class="spacer"></span><button class="icon danger" data-act="coupon-del" data-i="${i}" title="Excluir">${ic.trash}</button></div>
+        <div class="inline" style="grid-template-columns:1.2fr 1.2fr .8fr">
+          ${F.text('Código', `cupons.${i}.codigo`)}
+          ${F.select('Tipo', `cupons.${i}.tipo`, [['porcentagem', '% de desconto'], ['valor', 'R$ de desconto'], ['frete', 'Frete grátis']], { rr: true })}
+          ${c.tipo === 'frete' ? '<span></span>' : F.num(c.tipo === 'valor' ? 'R$' : '%', `cupons.${i}.valor`, { min: 0 })}
+        </div>
+      </div>`).join('')}
+    <button class="btn btn--primary" data-act="coupon-add">+ Novo cupom</button>`;
+  };
+
+  S.categorias = () => {
+    const list = data.categorias || [];
+    const count = (id) => (data.produtos || []).filter((p) => p.categoria === id).length;
+    return `
+    <h1 class="h1">Categorias</h1>
+    <p class="lead">Aparecem como filtros na vitrine e no menu. Categorias sem produtos ficam escondidas na loja.</p>
+    ${list.map((c, i) => `
+      <div class="rep">
+        <div class="inline" style="grid-template-columns:1fr auto">
+          ${F.text(`Nome <span class="tag">${count(c.id)} produto(s)</span>`, `categorias.${i}.nome`)}
+          <div class="row">${listBtns('cat', i, list.length).replace(/<button class="icon" data-act="cat-dup"[^]*?<\/button>/, '')}</div>
+        </div>
+      </div>`).join('')}
+    <button class="btn btn--primary" data-act="cat-add">+ Nova categoria</button>`;
+  };
+
+  S.banners = () => {
+    const list = data.banners || [];
+    const prodOpts = [['', 'Nenhum'], ...(data.produtos || []).map((p) => [p.id, p.nome])];
+    const catOpts = [['todos', 'Todos os produtos'], ...CAT_OPTS()];
+    return `
+    <h1 class="h1">Banners</h1>
+    <p class="lead">Os destaques grandes do topo, que passam sozinhos. Use uma foto ou deixe a arte com renda e um produto.</p>
+    ${list.map((b, i) => {
+      const p = (data.produtos || []).find((x) => x.id === b.produto);
+      return `
+      <div class="card">
+        <div class="card__title">Banner ${i + 1}<span class="row">${listBtns('banner', i, list.length, `<button class="icon" data-act="banner-focus" data-i="${i}" title="Ver na prévia">${ic.eye}</button>`)}</span></div>
+        ${b.imagem ? `<div class="banner-prev"><img src="${esc(b.imagem)}" alt=""></div><button class="btn btn--ghost btn--sm" data-act="banner-img-del" data-i="${i}">Remover foto</button><div style="height:12px"></div>`
+          : `<label class="upload upload--wide" style="margin-bottom:14px">Enviar foto para o banner (opcional)<br><span class="muted" style="font-weight:400">Ideal: 1920×1080, horizontal</span><input type="file" accept="image/*" data-upload="banner" data-path="banners.${i}.imagem"></label>`}
+        ${F.text('Texto pequeno (acima)', `banners.${i}.subtitulo`)}
+        ${F.area('Título', `banners.${i}.titulo`, { rows: 2, hint: 'Coloque *entre asteriscos* a palavra que fica em destaque. Ex.: Sopro de *vida*' })}
+        <div class="grid2">
+          ${F.text('Texto do botão', `banners.${i}.botao`, { hint: 'Vazio = sem botão' })}
+          ${F.select('O botão leva para', `banners.${i}.categoria`, catOpts)}
+        </div>
+        <div class="grid2">
+          ${F.color('Cor de fundo', `banners.${i}.corFundo`)}
+          ${F.color('Cor do texto', `banners.${i}.corTexto`)}
+        </div>
+        ${F.color('Cor da palavra em destaque', `banners.${i}.corDestaque`)}
+        ${b.imagem ? '' : `
+          <div class="grid2">
+            ${F.select('Peça em destaque', `banners.${i}.produto`, prodOpts, { rr: true })}
+            ${p ? F.select('Cor da peça', `banners.${i}.corProduto`, (p.cores || []).map((c, k) => [k, c.nome]), { type: 'num' }) : '<span></span>'}
+          </div>
+          ${F.check('Mostrar rendas decorativas', `banners.${i}.renda`)}`}
+      </div>`;
+    }).join('')}
+    <button class="btn btn--primary" data-act="banner-add">+ Novo banner</button>`;
+  };
+
+  S.produtos = () => {
+    if (view.product != null && data.produtos[view.product]) return productEditor(view.product);
+    const q = view.query.toLowerCase();
+    const list = (data.produtos || []).map((p, i) => [p, i]).filter(([p]) => !q || (p.nome || '').toLowerCase().includes(q));
+    const catName = (id) => ((data.categorias || []).find((c) => c.id === id) || {}).nome || 'Sem categoria';
+    return `
+    <h1 class="h1">Produtos</h1>
+    <p class="lead">Clique num produto para editar. A ordem aqui é a ordem na vitrine.</p>
+    <div class="toolbar"><input class="input" id="pSearch" placeholder="Buscar produto..." value="${esc(view.query)}"><button class="btn btn--primary" data-act="prod-new">+ Novo</button></div>
+    <div class="plist">
+      ${list.map(([p, i]) => {
+        const out = (p.esgotados || []).length >= (p.tamanhos || []).length && (p.tamanhos || []).length;
+        return `<div class="pitem" data-act="prod-open" data-i="${i}">
+          <div class="pitem__img">${thumb(p)}</div>
+          <div><b>${esc(p.nome)}${p.novidade ? '<span class="tag">novo</span>' : ''}${out ? '<span class="tag tag--warn">esgotado</span>' : ''}${(p.fotos || []).length ? '' : '<span class="tag tag--warn">sem foto</span>'}</b>
+          <span>${esc(catName(p.categoria))} · ${brl(p.preco)}${p.precoAntigo ? ` <s>${brl(p.precoAntigo)}</s>` : ''}</span></div>
+          <div class="row" data-stop>${listBtns('prod', i, data.produtos.length)}</div>
+        </div>`;
+      }).join('') || '<p class="muted">Nenhum produto encontrado.</p>'}
+    </div>`;
+  };
+
+  function productEditor(i) {
+    const p = data.produtos[i];
+    const base = `produtos.${i}`;
+    const fotos = p.fotos || [];
+    const sizes = p.tamanhos || [];
+    const est = (side, label) => `
+      <div class="rep">
+        <div class="rep__head">${label}</div>
+        <div class="grid2">
+          ${F.select('Ícone', `${base}.estampa.${side}.icone`, ICONES)}
+          ${F.num('Tamanho do ícone', `${base}.estampa.${side}.tamanhoIcone`, { step: .05, min: 0, ph: 'automático' })}
+        </div>
+        ${F.area('Texto (uma linha por linha da estampa)', `${base}.estampa.${side}.texto`, { rows: 2 })}
+        ${F.num('Tamanho do texto', `${base}.estampa.${side}.tamanhoTexto`, { step: 1, min: 4, ph: 'automático' })}
+      </div>`;
+    return `
+    <button class="back" data-act="back">${ic.back} Todos os produtos</button>
+    <div class="row" style="margin-bottom:16px"><h1 class="h1" style="margin:0">${esc(p.nome || 'Produto')}</h1><span class="spacer"></span>
+      <button class="btn btn--ghost btn--sm" data-act="prod-preview" data-i="${i}">${ic.eye} Ver na prévia</button>
+      <button class="btn btn--danger btn--sm" data-act="prod-del" data-i="${i}">Excluir</button></div>
+
+    <div class="card">
+      <h2 class="card__title">Informações</h2>
+      ${F.text('Nome', `${base}.nome`)}
+      <div class="grid2">
+        ${F.select('Categoria', `${base}.categoria`, CAT_OPTS().length ? CAT_OPTS() : [['', 'Crie uma categoria primeiro']])}
+        ${F.select('Tipo de peça', `${base}.modelo`, MODELOS, { hint: 'Usado na ilustração automática', rr: true })}
+      </div>
+      <div class="grid2">
+        ${F.num('Preço (R$)', `${base}.preco`, { min: 0, step: .01 })}
+        ${F.num('Preço "de" riscado (R$)', `${base}.precoAntigo`, { min: 0, step: .01, hint: 'Opcional. Mostra o selo de % OFF' })}
+      </div>
+      ${F.area('Descrição', `${base}.descricao`, { rows: 4 })}
+      ${F.check('Marcar como novidade (selo NOVO)', `${base}.novidade`, { def: false })}
+    </div>
+
+    <div class="card">
+      <h2 class="card__title">Fotos <small>1ª = principal · 2ª = aparece ao passar o mouse</small></h2>
+      <div class="photos">
+        ${fotos.map((f, k) => `<div class="photo"><img src="${esc(f)}" alt=""><span class="photo__tag">${k + 1}</span>
+          <div class="photo__actions">${k ? `<button data-act="photo-left" data-i="${k}" title="Mover para a esquerda">${ic.left}</button>` : ''}<button data-act="photo-del" data-i="${k}" title="Remover">${ic.trash}</button></div></div>`).join('')}
+        <label class="upload">+ Enviar fotos<input type="file" accept="image/*" multiple data-upload="photos" data-path="${base}.fotos"></label>
+      </div>
+      ${fotos.length ? '' : '<p class="muted" style="margin:10px 0 0;font-size:12px">Sem fotos, a loja mostra uma ilustração automática (configurada lá embaixo).</p>'}
+    </div>
+
+    <div class="card">
+      <h2 class="card__title">Tamanhos</h2>
+      ${F.list('Tamanhos disponíveis', `${base}.tamanhos`, { hint: 'Separe por vírgula. Ex.: P, M, G, GG', rr: true })}
+      <p class="field" style="margin:0 0 6px"><span>Toque para marcar como esgotado</span></p>
+      <div class="pills">${sizes.map((s) => `<button class="pill ${(p.esgotados || []).includes(s) ? 'is-on' : ''}" data-act="toggle-sold" data-s="${esc(s)}">${esc(s)}</button>`).join('')}</div>
+    </div>
+
+    <div class="card">
+      <h2 class="card__title">Cores</h2>
+      ${(p.cores || []).map((c, k) => `
+        <div class="rep">
+          <div class="rep__head"><span style="width:18px;height:18px;border-radius:50%;background:${esc(c.cor)};border:1px solid #0002"></span>${esc(c.nome || 'Cor')}<span class="spacer"></span><button class="icon danger" data-act="color-del" data-i="${k}" title="Remover cor">${ic.trash}</button></div>
+          <div class="grid2">${F.text('Nome da cor', `${base}.cores.${k}.nome`)}${F.color('Cor', `${base}.cores.${k}.cor`)}</div>
+          <div class="grid2">
+            ${F.color('Cor da estampa (ilustração)', `${base}.cores.${k}.corEstampa`)}
+            <div class="field"><span>Foto desta cor (opcional)</span>
+              ${c.foto ? `<div class="row"><img src="${esc(c.foto)}" style="width:40px;height:52px;object-fit:cover;border-radius:6px"><button class="btn btn--ghost btn--sm" data-act="color-photo-del" data-i="${k}">Remover</button></div>`
+                : `<label class="btn btn--ghost btn--sm" style="cursor:pointer">Enviar foto<input type="file" accept="image/*" hidden data-upload="photo" data-path="${base}.cores.${k}.foto"></label>`}
+            </div>
+          </div>
+        </div>`).join('')}
+      <button class="btn btn--ghost" data-act="color-add">+ Adicionar cor</button>
+    </div>
+
+    <div class="card">
+      <h2 class="card__title">Ilustração automática <small>usada enquanto não há fotos</small></h2>
+      ${F.color('Cor de fundo da ilustração', `${base}.corFundoFoto`)}
+      ${est('frente', 'Estampa da frente')}
+      ${est('costas', 'Estampa das costas')}
+    </div>`;
+  }
+
+  S.publicar = () => `
+    <h1 class="h1">Publicar</h1>
+    <p class="lead">Leve suas alterações para a loja que está no ar.</p>
+    ${isDirty() ? '<div class="notice">Há alterações ainda não publicadas.</div>' : '<div class="notice notice--ok">Tudo publicado. O rascunho é igual ao arquivo da loja.</div>'}
+    <div class="card">
+      <h2 class="card__title">1. Baixe o arquivo da loja</h2>
+      <button class="btn btn--primary btn--big btn--block" data-act="publish-js">Baixar loja-dados.js</button>
+      <p class="muted" style="margin:10px 0 0">Esse arquivo tem tudo: produtos, fotos, banners, cores e textos.</p>
+    </div>
+    <div class="card">
+      <h2 class="card__title">2. Envie para a hospedagem</h2>
+      <ol class="steps">
+        <li>Na pasta do site, substitua o <code>loja-dados.js</code> antigo pelo que você baixou.</li>
+        <li>Envie a pasta de novo para a hospedagem. Na <b>Netlify</b>, por exemplo, é só arrastar a pasta para a área de deploy.</li>
+        <li>Abra a loja e confira. Se o navegador mostrar a versão antiga, recarregue a página.</li>
+      </ol>
+    </div>
+    <div class="card">
+      <h2 class="card__title">Outras opções</h2>
+      <div class="row" style="flex-wrap:wrap">
+        <button class="btn btn--ghost" data-act="publish-html">Baixar loja em 1 arquivo (.html)</button>
+        <button class="btn btn--ghost" data-act="export-json">Baixar cópia de segurança</button>
+        <button class="btn btn--ghost" data-act="import">Importar arquivo</button>
+        <button class="btn btn--danger" data-act="discard">Descartar rascunho</button>
+      </div>
+      <p class="muted" style="margin:10px 0 0;font-size:12px">"Descartar rascunho" volta para a versão do arquivo <code>loja-dados.js</code> atual.</p>
+    </div>`;
+
+  /* ---------- Renderização ---------- */
+  function render() {
+    const ed = $('#editor');
+    const keepScroll = ed.scrollTop;
+    ed.innerHTML = S[view.section]();
+    $$('#side [data-go]').forEach((b) => b.classList.toggle('is-active', b.dataset.go === view.section));
+    if (view.section === 'visual') loadSampleFonts();
+    if (render.keepScroll) ed.scrollTop = keepScroll;
+    render.keepScroll = false;
+    const ps = $('#pSearch');
+    if (ps) ps.addEventListener('input', () => { view.query = ps.value; const pos = ps.selectionStart; render(); const n = $('#pSearch'); n.focus(); n.setSelectionRange(pos, pos); });
+  }
+  function rerender() { render.keepScroll = true; render(); }
+  function loadSampleFonts() {
+    const V = data.visual || {};
+    const fams = [...new Set([V.fonteTitulos, V.fonteTexto].filter(Boolean))];
+    $('#sampleFonts').href = 'https://fonts.googleapis.com/css2?' + fams.map((f) => 'family=' + (Art.FONTS[f] || f.replace(/ /g, '+'))).join('&') + '&display=swap';
+  }
+  function go(section) {
+    view.section = section;
+    if (section !== 'produtos') view.product = null;
+    focus.open = null; focus.slide = null;
+    render();
+    $('#editor').scrollTop = 0;
+    if (window.innerWidth <= 720) window.scrollTo(0, 0);
+  }
+
+  /* ---------- Edição de campos ---------- */
+  function readInput(el) {
+    const t = el.dataset.type;
+    if (t === 'bool') return el.checked;
+    if (t === 'num') return el.value === '' ? null : Number(el.value);
+    if (t === 'list') return el.value.split(',').map((s) => s.trim()).filter(Boolean);
+    return el.value;
+  }
+  const editor = $('#editor');
+  editor.addEventListener('input', (e) => {
+    const el = e.target;
+    if (!el.dataset.path || el.type === 'file' || el.type === 'checkbox') return;
+    if (el.type === 'text' && el.parentElement.classList.contains('color')) {
+      if (!/^#[0-9a-f]{6}$/i.test(el.value)) return;
+      el.previousElementSibling.value = el.value;
+    }
+    if (el.type === 'color') el.nextElementSibling.value = el.value;
+    set(el.dataset.path, readInput(el));
+    afterFieldChange(el.dataset.path);
+    changed();
+  });
+  editor.addEventListener('change', async (e) => {
+    const el = e.target;
+    if (el.type === 'file') return handleUpload(el);
+    if (!el.dataset.path) return;
+    if (el.type === 'checkbox') { set(el.dataset.path, readInput(el)); changed(); }
+    if (el.hasAttribute('data-rr')) {
+      if (el.dataset.type === 'list') set(el.dataset.path, readInput(el));
+      afterFieldChange(el.dataset.path);
+      changed({ preview: false });
+      rerender();
+    }
+  });
+  function afterFieldChange(path) {
+    const m = path.match(/^produtos\.(\d+)\.tamanhos$/);
+    if (m) { const p = data.produtos[+m[1]]; p.esgotados = (p.esgotados || []).filter((s) => (p.tamanhos || []).includes(s)); }
+    const b = path.match(/^banners\.(\d+)\./); if (b) { focus.slide = +b[1]; focus.open = null; }
+    const pr = path.match(/^produtos\.(\d+)\./); if (pr) { focus.open = data.produtos[+pr[1]].id; focus.slide = null; }
+    if (path.startsWith('loja.nome')) $('#topName').textContent = `Painel · ${data.loja.nome}`;
+  }
+
+  async function handleUpload(el) {
+    const files = [...el.files];
+    if (!files.length) return;
+    const kind = el.dataset.upload, path = el.dataset.path;
+    toast('Processando imagem…');
+    try {
+      if (kind === 'photos') {
+        const arr = get(path) || [];
+        for (const f of files) arr.push(await processImage(f, { max: 1400 }));
+        set(path, arr);
+      } else if (kind === 'logo') {
+        set(path, await processImage(files[0], { max: 600, png: true }));
+      } else if (kind === 'banner') {
+        set(path, await processImage(files[0], { max: 2000 }));
+      } else {
+        set(path, await processImage(files[0], { max: 1400 }));
+      }
+      toast('Imagem adicionada');
+      changed();
+      rerender();
+    } catch { toast('Não consegui ler essa imagem. Tente JPG ou PNG.'); }
+  }
+
+  /* ---------- Ações ---------- */
+  function move(arr, i, d) { const j = i + d; if (j < 0 || j >= arr.length) return; [arr[i], arr[j]] = [arr[j], arr[i]]; }
+  function uniqueId(base, list) { let id = slug(base), n = 2; while (list.some((x) => x.id === id)) id = `${slug(base)}-${n++}`; return id; }
+  function newProduct() {
+    const p = {
+      id: uniqueId('novo-produto', data.produtos), nome: 'Novo produto', categoria: (data.categorias[0] || {}).id || '', modelo: 'camiseta',
+      preco: 89.9, precoAntigo: null, novidade: true, descricao: '', tamanhos: ['P', 'M', 'G', 'GG'], esgotados: [],
+      cores: [{ nome: 'Off-white', cor: '#efe9dc', corEstampa: '#12394b' }], fotos: [], corFundoFoto: '#d8d0c5', vendas: 0,
+      estampa: { frente: { icone: 'dove' }, costas: { icone: 'dove', texto: 'NOVO\nPRODUTO' } },
+    };
+    data.produtos.unshift(p);
+    view.section = 'produtos'; view.product = 0; focus.open = p.id;
+    changed(); render(); $('#editor').scrollTop = 0;
+  }
+
+  const ACTIONS = {
+    'prod-open': (i) => { view.product = i; focus.open = data.produtos[i].id; focus.slide = null; render(); $('#editor').scrollTop = 0; reloadPreview(); },
+    'prod-new': newProduct,
+    'prod-preview': (i) => { focus.open = data.produtos[i].id; reloadPreview(); openPreviewIfNarrow(); },
+    'prod-dup': (i) => { const c = clone(data.produtos[i]); c.id = uniqueId(c.nome, data.produtos); c.nome += ' (cópia)'; data.produtos.splice(i + 1, 0, c); changed({ rerender: true }); },
+    'prod-del': (i) => { if (!confirm(`Excluir "${data.produtos[i].nome}"?`)) return; const id = data.produtos[i].id; data.produtos.splice(i, 1); data.banners.forEach((b) => { if (b.produto === id) b.produto = ''; }); view.product = null; focus.open = null; changed({ rerender: true }); },
+    'prod-up': (i) => { move(data.produtos, i, -1); changed({ rerender: true }); },
+    'prod-down': (i) => { move(data.produtos, i, 1); changed({ rerender: true }); },
+    back: () => { view.product = null; focus.open = null; render(); reloadPreview(); },
+    'photo-del': (k) => { data.produtos[view.product].fotos.splice(k, 1); changed({ rerender: true }); },
+    'photo-left': (k) => { move(data.produtos[view.product].fotos, k, -1); changed({ rerender: true }); },
+    'toggle-sold': (_, el) => { const p = data.produtos[view.product]; const s = el.dataset.s; p.esgotados = p.esgotados || []; p.esgotados = p.esgotados.includes(s) ? p.esgotados.filter((x) => x !== s) : [...p.esgotados, s]; changed({ rerender: true }); },
+    'color-add': () => { data.produtos[view.product].cores.push({ nome: 'Nova cor', cor: '#1a1a1a', corEstampa: '#ebe5de' }); changed({ rerender: true }); },
+    'color-del': (k) => { const p = data.produtos[view.product]; if (p.cores.length < 2) return toast('O produto precisa de pelo menos uma cor'); p.cores.splice(k, 1); changed({ rerender: true }); },
+    'color-photo-del': (k) => { delete data.produtos[view.product].cores[k].foto; changed({ rerender: true }); },
+
+    'banner-add': () => { data.banners.push({ subtitulo: 'Novidade', titulo: 'Seu *título* aqui', botao: 'Ver produtos', categoria: 'todos', corFundo: data.visual.corFundo || '#e9e3dc', corTexto: data.visual.corTexto || '#0f3244', corDestaque: data.visual.corDestaque || '#2e6a82', imagem: '', produto: (data.produtos[0] || {}).id || '', renda: true }); focus.slide = data.banners.length - 1; changed({ rerender: true }); },
+    'banner-del': (i) => { if (!confirm('Excluir este banner?')) return; data.banners.splice(i, 1); focus.slide = null; changed({ rerender: true }); },
+    'banner-dup': (i) => { data.banners.splice(i + 1, 0, clone(data.banners[i])); focus.slide = i + 1; changed({ rerender: true }); },
+    'banner-up': (i) => { move(data.banners, i, -1); focus.slide = i - 1; changed({ rerender: true }); },
+    'banner-down': (i) => { move(data.banners, i, 1); focus.slide = i + 1; changed({ rerender: true }); },
+    'banner-img-del': (i) => { data.banners[i].imagem = ''; changed({ rerender: true }); },
+    'banner-focus': (i) => { focus.slide = i; focus.open = null; reloadPreview(); openPreviewIfNarrow(); },
+
+    'cat-add': () => { const nome = prompt('Nome da nova categoria:'); if (!nome) return; data.categorias.push({ id: uniqueId(nome, data.categorias), nome }); changed({ rerender: true }); },
+    'cat-del': (i) => {
+      const c = data.categorias[i];
+      const n = data.produtos.filter((p) => p.categoria === c.id).length;
+      if (!confirm(n ? `"${c.nome}" tem ${n} produto(s). Excluir mesmo assim? Eles ficarão sem categoria.` : `Excluir "${c.nome}"?`)) return;
+      data.categorias.splice(i, 1); changed({ rerender: true });
+    },
+    'cat-up': (i) => { move(data.categorias, i, -1); changed({ rerender: true }); },
+    'cat-down': (i) => { move(data.categorias, i, 1); changed({ rerender: true }); },
+
+    'coupon-add': () => { data.cupons.push({ codigo: 'NOVO10', tipo: 'porcentagem', valor: 10 }); changed({ rerender: true }); },
+    'coupon-del': (i) => { data.cupons.splice(i, 1); changed({ rerender: true }); },
+
+    preset: (i) => { const [, f, t, p, d] = PRESETS[i]; Object.assign(data.visual, { corFundo: f, corTexto: t, corPrincipal: p, corDestaque: d }); changed({ rerender: true }); },
+    'logo-reset': () => { data.visual.logo = ''; changed({ rerender: true }); },
+
+    'publish-js': () => {
+      const content = `/* ==========================================================\n   DADOS DA LOJA\n   Este arquivo é gerado pelo painel (admin.html).\n   Para mudar a loja, abra o painel, edite e clique em\n   "Publicar" para baixar uma nova versão deste arquivo.\n   ========================================================== */\nwindow.LOJA_DADOS = ${JSON.stringify(data, null, 2)};\n`;
+      download('loja-dados.js', content, 'text/javascript');
+      toast('Arquivo baixado. Agora envie para a hospedagem.');
+    },
+    'publish-html': publishSingleHtml,
+    'export-json': () => { download(`backup-loja-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(data, null, 2), 'application/json'); },
+    import: () => $('#importFile').click(),
+    discard: async () => { if (!confirm('Descartar todas as alterações não publicadas?')) return; data = clone(PUBLISHED); await draft.clear(); view.product = null; changed({ rerender: true }); toast('Rascunho descartado'); },
+  };
+
+  document.addEventListener('click', (e) => {
+    const goBtn = e.target.closest('[data-go]');
+    if (goBtn) { go(goBtn.dataset.go); return; }
+    const a = e.target.closest('[data-act]');
+    if (!a) return;
+    if (e.target.closest('[data-stop]') && a.dataset.act === 'prod-open') return;
+    e.preventDefault();
+    const fn = ACTIONS[a.dataset.act];
+    if (fn) fn(a.dataset.i != null ? Number(a.dataset.i) : undefined, a);
+  });
+
+  $('#importFile').addEventListener('change', async (e) => {
+    const f = e.target.files[0];
+    if (!f) return;
+    try {
+      const txt = await readFile(f, 'text');
+      const json = txt.trim().startsWith('{') ? txt : txt.slice(txt.indexOf('{'), txt.lastIndexOf('}') + 1);
+      const obj = JSON.parse(json);
+      if (!obj || !Array.isArray(obj.produtos)) throw new Error('formato');
+      data = obj; view.product = null;
+      changed({ rerender: true });
+      toast('Arquivo importado');
+    } catch { toast('Arquivo inválido. Use um loja-dados.js ou backup .json do painel.'); }
+    e.target.value = '';
+  });
+
+  function download(name, content, type) {
+    const url = URL.createObjectURL(new Blob([content], { type }));
+    const a = Object.assign(document.createElement('a'), { href: url, download: name });
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+  }
+  async function publishSingleHtml() {
+    try {
+      const [html, css, art, app, logo] = await Promise.all(['index.html', 'styles.css', 'art.js', 'app.js', 'logo.svg'].map((f) => fetch(f).then((r) => { if (!r.ok) throw 0; return r.text(); })));
+      const dataJs = `window.LOJA_DADOS = ${JSON.stringify(data)};`;
+      const logoUri = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(logo)));
+      const out = html
+        .replace('<link rel="stylesheet" href="styles.css">', () => `<style>\n${css}\n</style>`)
+        .replace('<script src="loja-dados.js"></script>', () => `<script>\n${dataJs}\n</script>`)
+        .replace('<script src="art.js"></script>', () => `<script>\n${art}\n</script>`)
+        .replace('<script src="app.js"></script>', () => `<script>\n${app}\n</script>`)
+        .replace('href="logo.svg"', () => `href="${logoUri}"`);
+      download('loja-completa.html', out, 'text/html');
+      toast('Loja em 1 arquivo baixada');
+    } catch {
+      toast('Essa opção só funciona com o painel aberto pela hospedagem (não direto do computador).');
+    }
+  }
+
+  /* ---------- Prévia: dispositivo e tela estreita ---------- */
+  $$('[data-device]').forEach((b) => b.addEventListener('click', () => {
+    $$('[data-device]').forEach((x) => x.classList.toggle('is-active', x === b));
+    $('#stage').classList.toggle('mobile', b.dataset.device === 'mobile');
+  }));
+  function openPreviewIfNarrow() { if (window.innerWidth <= 1100) $('#previewPane').classList.add('is-open'); }
+  $('#togglePreview').addEventListener('click', () => { $('#previewPane').classList.add('is-open'); reloadPreview(); });
+  $('#closePreview').addEventListener('click', () => $('#previewPane').classList.remove('is-open'));
+
+  let toastTimer;
+  function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 2600); }
+
+  /* ---------- Início ---------- */
+  (async () => {
+    const saved = await draft.get();
+    if (saved && Array.isArray(saved.produtos)) data = saved;
+    ['produtos', 'banners', 'categorias', 'cupons'].forEach((k) => { if (!Array.isArray(data[k])) data[k] = []; });
+    ['loja', 'visual', 'textos'].forEach((k) => { if (!data[k]) data[k] = {}; });
+    if (!Array.isArray(data.textos.vantagens)) data.textos.vantagens = [];
+    $('#topName').textContent = `Painel · ${data.loja.nome || 'Minha loja'}`;
+    updateStatus();
+    render();
+    reloadPreview();
+  })();
+})();
