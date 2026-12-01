@@ -173,6 +173,7 @@
     const word = $('#logoWord');
     word.innerHTML = `${V.logoTextoPequeno ? `<small>${esc(V.logoTextoPequeno)}</small>` : ''}${esc(V.logoTexto || '')}`;
     word.hidden = V.mostrarNomeAoLadoDaLogo === false || !(V.logoTexto || V.logoTextoPequeno);
+    $('#logo').classList.toggle('logo--solo', word.hidden);
     $('#logo').setAttribute('aria-label', `${STORE.name} — início`);
   }
 

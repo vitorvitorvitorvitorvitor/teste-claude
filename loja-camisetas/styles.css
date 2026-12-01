@@ -400,7 +400,7 @@ dialog.modal::backdrop { background: rgba(0,0,0,.7); backdrop-filter: blur(3px);
 }
 @media (max-width: 760px) {
   :root { --header-h: 92px; }
-  .bar { height: 56px; padding: 0 10px; grid-template-columns: auto 1fr auto; }
+  .bar { height: 56px; padding: 0 10px; grid-template-columns: 1fr auto 1fr; }
   .bar__left .search { display: none; }
   .bar__left { gap: 0; }
   .logo { width: 92px; justify-self: center; }
@@ -686,3 +686,16 @@ body:not(.anim-off) .drawer.is-opening .menu a { animation: slideInL .45s cubic-
 .footer__social a:hover { transform: translateY(-3px); }
 .toast { transition: opacity .3s, translate .45s cubic-bezier(.3,1.4,.5,1); }
 .whats { animation: fadeIn .6s 1s both; }
+
+/* Logo sozinha (sem o nome ao lado): centralizada e maior */
+.logo { justify-self: center; }
+.logo.logo--solo { gap: 0; }
+.logo.logo--solo .logo__mark { width: 54px; height: 54px; }
+/* Logo enviada como imagem: mantém a proporção (logos retangulares com letras) */
+.logo img.logo__mark { width: auto; max-width: 200px; height: 46px; }
+.logo.logo--solo img.logo__mark { width: auto; height: 54px; max-width: 240px; }
+@media (max-width: 760px) {
+  .logo.logo--solo .logo__mark { width: 44px; height: 44px; }
+  .logo img.logo__mark { height: 38px; max-width: 150px; }
+  .logo.logo--solo img.logo__mark { width: auto; height: 44px; max-width: 170px; }
+}
