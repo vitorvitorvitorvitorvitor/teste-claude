@@ -31,8 +31,9 @@ Abra o **`admin.html`** no navegador. É um painel parecido com o da Nuvemshop, 
 
 - **Produtos:** fotos (envio direto do computador ou celular), nome, preço, preço riscado, descrição, categoria, tamanhos, tamanhos esgotados, cores (com foto por cor), selo NOVO e ordem na vitrine
 - **Categorias:** criar, renomear, reordenar e excluir
-- **Banners:** foto ou arte com renda, frases, botão, cores e ordem
-- **Visual e logo:** logo, cores (com paletas prontas), fontes e texturas
+- **Banners:** imagem, **GIF ou vídeo** (com versão separada para celular), ou arte com renda; frases, botão, cores e ordem
+- **Visual e logo:** logo, cores (com paletas prontas), fontes e animações (completas, suaves ou desligadas; tipo de troca dos banners e tempo de cada um)
+- **Imagens e texturas:** textura do fundo do site, decoração dos banners (renda ou imagem própria), fundo da faixa da marca (imagem, GIF ou vídeo), fundo do rodapé, fotos da seção do Instagram e imagem do guia de medidas
 - **Textos:** títulos, faixa da marca, vantagens e aviso de cookies
 - **Cupons:** % de desconto, valor em R$ ou frete grátis
 - **Loja e contato:** WhatsApp que recebe os pedidos, redes sociais, parcelas, desconto no PIX, frete grátis e faixa do topo
@@ -48,6 +49,7 @@ Dicas:
 - Use **Baixar cópia de segurança** de vez em quando: se você limpar os dados do navegador, o rascunho se perde.
 - Para editar de outro computador, use **Importar arquivo** com o `loja-dados.js` atual ou com uma cópia de segurança.
 - As fotos vão dentro do `loja-dados.js`, já redimensionadas. Muitas fotos deixam o arquivo pesado; umas 3 por produto são suficientes.
+- **Vídeos e GIFs:** use vídeo MP4 de até 6 MB (de 10 a 20 segundos, sem som); ele fica bem mais leve que um GIF. Vídeos enviados pelo painel vão dentro do `loja-dados.js` e deixam o arquivo grande. Para vídeos maiores, coloque o arquivo numa pasta `videos/` junto do site e cole o caminho no campo de link (ex.: `videos/banner.mp4`).
 - O painel não tem senha, mas também não altera a loja no ar sozinho: quem abrir `admin.html` só muda a cópia no próprio navegador. Se preferir, não envie `admin.html`, `admin.js` e `admin.css` para a hospedagem e use o painel só no seu computador.
 
 ### Arquivos

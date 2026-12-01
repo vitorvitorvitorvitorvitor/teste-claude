@@ -174,3 +174,12 @@ a { color: var(--brand-2); }
   .top__logo { display: none; }
   .status { font-size: 11px; }
 }
+
+/* mídia */
+.media-prev { width: 100%; aspect-ratio: 16/7; border-radius: 8px; overflow: hidden; background: #eee; border: 1px solid var(--line); }
+.media-prev--sm { aspect-ratio: 16/9; max-width: 260px; }
+.media-prev img, .media-prev video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.photo video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.photos--sq .photo, .photos--sq .upload { aspect-ratio: 1; }
+input[type=range] { width: 100%; accent-color: var(--brand); height: 28px; }
+.range-val { font-weight: 600; color: var(--brand-2); margin-left: 4px; }

@@ -559,6 +559,150 @@ body.no-lace .slide__deco, body.no-lace .brand-banner__art { display: none; }
 .slide__bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .slide__shade { position: absolute; inset: 0; background: linear-gradient(180deg, transparent 20%, var(--shade) 120%); opacity: .55; }
 
+/* ==========================================================
+   Texturas e mídia personalizáveis
+   ========================================================== */
+html { background: var(--bg); }
+body { background: transparent; }
+body::before {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background-image: var(--tex-img, var(--paper));
+  background-size: var(--tex-size, 220px);
+  background-repeat: var(--tex-repeat, repeat);
+  background-position: center;
+  opacity: var(--tex-op, 1);
+}
+.deco-img { position: absolute; inset: 0; background-repeat: repeat; background-position: center; }
+.brand-banner__art .deco-img { mix-blend-mode: normal; }
+.only-mob { display: none !important; }
+@media (max-width: 760px) { .only-desk { display: none !important; } .only-mob { display: block !important; } }
+video.slide__bg { object-fit: cover; }
+.brand-banner__media { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.brand-banner__shade { position: absolute; inset: 0; background: color-mix(in srgb, var(--accent) 55%, transparent); }
+.insta__tile > img, .insta__tile > video { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+/* ==========================================================
+   Animações
+   anim-full = completas · anim-soft = suaves · anim-off = desligadas
+   ========================================================== */
+@keyframes fadeUp { from { opacity: 0; transform: translateY(26px); } to { opacity: 1; transform: none; } }
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes fadeOut { to { opacity: 0; } }
+@keyframes dropIn { from { opacity: 0; transform: translateY(-100%); } to { opacity: 1; transform: none; } }
+@keyframes cardIn { from { opacity: 0; transform: translateY(22px) scale(.96); } to { opacity: 1; transform: none; } }
+@keyframes modalIn { from { opacity: 0; transform: translateY(30px) scale(.96); } to { opacity: 1; transform: none; } }
+@keyframes modalOut { to { opacity: 0; transform: translateY(18px) scale(.97); } }
+@keyframes slideInR { from { opacity: 0; transform: translateX(30px); } to { opacity: 1; transform: none; } }
+@keyframes slideInL { from { opacity: 0; transform: translateX(-24px); } to { opacity: 1; transform: none; } }
+@keyframes ripple { to { transform: scale(1); opacity: 0; } }
+@keyframes kenburns { from { transform: scale(1.12); } to { transform: scale(1); } }
+@keyframes progress { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes swapIn { from { opacity: 0; transform: scale(1.03); } to { opacity: 1; transform: none; } }
+@keyframes pop { 0% { transform: scale(1); } 40% { transform: scale(1.35); } 70% { transform: scale(.9); } 100% { transform: scale(1); } }
+
+body.anim-off *, body.anim-off *::before, body.anim-off *::after { animation: none !important; transition: none !important; }
+
+/* Entrada da página */
+body:not(.anim-off) .header { animation: dropIn .7s cubic-bezier(.2,.8,.2,1) both; }
+
+/* Banners: deslizar, esmaecer e zoom */
+.hero--fade .hero__track, .hero--zoom .hero__track { display: grid; grid-template: 100% / 100%; transform: none !important; transition: none; }
+.hero--fade .slide, .hero--zoom .slide { grid-area: 1 / 1; opacity: 0; visibility: hidden; transition: opacity .9s ease, transform 1.3s cubic-bezier(.2,.8,.2,1), visibility 0s .9s; }
+.hero--zoom .slide { transform: scale(1.08); }
+.hero--fade .slide.is-active, .hero--zoom .slide.is-active { opacity: 1; visibility: visible; transform: none; transition: opacity .9s ease, transform 1.3s cubic-bezier(.2,.8,.2,1), visibility 0s; }
+.hero--slide .hero__track { transition-duration: .9s; }
+body:not(.anim-off) .slide.is-active .slide__content > * { animation: fadeUp .85s cubic-bezier(.2,.8,.2,1) both; }
+.slide.is-active .slide__content > :nth-child(2) { animation-delay: .12s; }
+.slide.is-active .slide__content > :nth-child(3) { animation-delay: .24s; }
+.slide.is-active .slide__content > :nth-child(4) { animation-delay: .36s; }
+body.anim-full .slide.is-active .slide__bg { animation: kenburns 9s ease-out both; }
+body.anim-full .slide.is-active .slide__tee { animation: fadeUp .9s .2s cubic-bezier(.2,.8,.2,1) both; }
+/* bolinhas com barra de tempo */
+.hero__dots button { position: relative; overflow: hidden; }
+.hero__dots button i { position: absolute; inset: 0; background: var(--slide-fg, #fff); transform: scaleX(0); transform-origin: left; opacity: .55; }
+.hero__dots button.is-active i { animation: progress var(--slide-time, 6s) linear both; }
+.hero.is-paused .hero__dots button.is-active i { animation-play-state: paused; }
+.hero__arrow { transition: transform .2s, background .2s; }
+.hero__arrow:hover { transform: scale(1.08); }
+
+/* Aparecer ao rolar */
+body:not(.anim-off) .reveal { opacity: 0; transform: translateY(30px); transition: opacity .75s ease var(--d, 0ms), transform .85s cubic-bezier(.2,.8,.2,1) var(--d, 0ms); }
+body:not(.anim-off) .reveal.is-in { opacity: 1; transform: none; }
+body.anim-soft .reveal { transform: translateY(12px); }
+
+/* Abas de categoria com indicador deslizante */
+.chips { position: relative; }
+.chips__ind { position: absolute; left: 0; top: 0; border-radius: var(--radius); background: var(--accent); opacity: 0; pointer-events: none; transition: transform .45s cubic-bezier(.3,1.3,.5,1), width .45s cubic-bezier(.3,1.3,.5,1), opacity .2s; }
+.chip { position: relative; z-index: 1; transition: color .25s, border-color .25s, transform .15s; }
+.chip.is-active { background: transparent; border-color: var(--accent); color: var(--accent-ink); }
+.chip:active { transform: scale(.95); }
+
+/* Cards */
+.card--enter { animation: cardIn .55s cubic-bezier(.2,.8,.2,1) both; animation-delay: var(--d, 0ms); }
+.card__media { transition: transform .35s cubic-bezier(.2,.8,.2,1), box-shadow .35s; transform-style: preserve-3d; will-change: transform; }
+.card:hover .card__media { box-shadow: 0 18px 40px color-mix(in srgb, var(--text) 18%, transparent); }
+body:not(.anim-off) .card:hover .card__media { transform: translateY(-6px); }
+.card__media::after { content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none; background: radial-gradient(circle at var(--gx, 50%) var(--gy, 0%), rgba(255,255,255,.22), transparent 55%); opacity: 0; transition: opacity .3s; }
+body.anim-full .card:hover .card__media::after { opacity: 1; }
+.card__img--front > *, .card__img--back > * { transition: transform .8s cubic-bezier(.2,.8,.2,1); }
+body:not(.anim-off) .card:hover .card__img > * { transform: scale(1.05); }
+.card__name { transition: color .2s; }
+.card:hover .card__name { color: var(--accent-2); }
+.card:active .card__media { transform: scale(.985); }
+@media (hover: hover) {
+  .quick { opacity: 0; transform: translateY(12px) scale(.7); transition: opacity .3s, transform .35s cubic-bezier(.3,1.4,.5,1); }
+  .card:hover .quick, .card:focus-within .quick { opacity: 1; transform: none; }
+  body.anim-off .quick { opacity: 1; transform: none; }
+}
+.quick { translate: -50% 0; }
+
+/* Ondinha ao tocar */
+.btn, .chip, .size { position: relative; overflow: hidden; isolation: isolate; }
+.quick { overflow: hidden; isolation: isolate; }
+.ripple { position: absolute; border-radius: 50%; background: currentColor; opacity: .22; transform: scale(0); animation: ripple .65s ease-out forwards; pointer-events: none; z-index: -1; }
+.btn { transition: transform .15s, background .2s, color .2s, border-color .2s, box-shadow .2s; }
+.btn:hover { box-shadow: 0 8px 20px color-mix(in srgb, var(--accent) 25%, transparent); }
+.btn:active { transform: scale(.96); }
+
+/* Janelas (produto, guia de medidas) */
+body:not(.anim-off) dialog.modal[open] { animation: modalIn .42s cubic-bezier(.2,.8,.2,1); }
+body:not(.anim-off) dialog.modal[open]::backdrop { animation: fadeIn .35s ease; }
+dialog.modal.is-closing { animation: modalOut .21s ease forwards !important; }
+dialog.modal.is-closing::backdrop { animation: fadeOut .21s ease forwards !important; }
+.pm__main > * { animation: swapIn .4s ease both; }
+.pm__thumbs button { transition: opacity .2s, border-color .2s, transform .2s; }
+.pm__thumbs button:hover { opacity: 1; transform: translateY(-2px); }
+.swatch, .size { transition: transform .2s, border-color .2s, background .2s, color .2s; }
+.swatch:hover { transform: scale(1.12); }
+.swatch.is-active { transform: scale(1.08); }
+.acc p { overflow: hidden; }
+.acc summary::after { transition: transform .3s; }
+.acc[open] summary::after { transform: rotate(180deg); }
+
+/* Gavetas: conteúdo entra em sequência */
+.drawer { transition: transform .45s cubic-bezier(.7,0,.2,1); }
+.scrim { animation: fadeIn .3s ease; }
+body:not(.anim-off) .drawer.is-opening .line { animation: slideInR .5s cubic-bezier(.2,.8,.2,1) both; }
+.drawer.is-opening .line:nth-child(2) { animation-delay: .06s; }
+.drawer.is-opening .line:nth-child(3) { animation-delay: .12s; }
+.drawer.is-opening .line:nth-child(n+4) { animation-delay: .18s; }
+body:not(.anim-off) .drawer.is-opening .menu a { animation: slideInL .45s cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(var(--i, 0) * 45ms + 120ms); }
+.menu a { transition: color .2s, padding-left .25s; }
+.menu a:hover { padding-left: 30px; }
+
+/* Produto voando para o carrinho */
+.fly { position: fixed; z-index: 300; pointer-events: none; overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,.25); }
+.fly > * { width: 100%; height: 100%; display: block; object-fit: cover; }
+.bag__count.bump { animation: pop .5s cubic-bezier(.3,1.5,.5,1); }
+
+/* Outros detalhes */
+.insta__tile > * { transition: transform .6s cubic-bezier(.2,.8,.2,1); }
+.insta__tile:hover > :first-child { transform: scale(1.06); }
+.footer__social a { transition: transform .2s, color .2s; display: inline-block; }
+.footer__social a:hover { transform: translateY(-3px); }
+.toast { transition: opacity .3s, translate .45s cubic-bezier(.3,1.4,.5,1); }
+.whats { animation: fadeIn .6s 1s both; }
+
 </style>
 </head>
 <body>
@@ -877,8 +1021,11 @@ window.LOJA_DADOS = {
     "logoTextoPequeno": "LOJA",
     "logoTexto": "RUAH",
     "mostrarNomeAoLadoDaLogo": true,
-    "texturaPapel": true,
-    "texturaRenda": true
+    "texturaFundoTipo": "papel",
+    "decoracaoTipo": "renda",
+    "animacoes": "completas",
+    "transicaoBanner": "deslizar",
+    "tempoBanner": 6
   },
   "textos": {
     "tituloVitrine": "Todo o site com descontos!",
@@ -904,7 +1051,8 @@ window.LOJA_DADOS = {
         "texto": "Site protegido com SSL"
       }
     ],
-    "avisoCookies": "Ao navegar por este site você aceita o uso de cookies para melhorar sua experiência de compra."
+    "avisoCookies": "Ao navegar por este site você aceita o uso de cookies para melhorar sua experiência de compra.",
+    "instagramFotos": []
   },
   "banners": [
     {
@@ -1783,6 +1931,18 @@ const Art = (() => {
   const isPreview = /[?&]preview\b/.test(location.search) && window.parent !== window;
 
   let D, STORE, CATEGORIES, PRODUCTS, byId;
+  let anim = 'full';            // full | soft | off
+  let deco = { tipo: 'renda' };  // decoração dos banners
+  let booted = false;
+  const isVideo = (src) => /^data:video\//.test(src || '') || /\.(mp4|webm|mov|m4v|ogv)(\?|#|$)/i.test(src || '');
+  /* Imagem, GIF ou vídeo. Com versão de celular opcional. */
+  function media(src, mobile, cls) {
+    const one = (s, extra) => isVideo(s)
+      ? `<video class="${cls} ${extra}" src="${esc(s)}" muted loop playsinline autoplay preload="metadata"></video>`
+      : `<img class="${cls} ${extra}" src="${esc(s)}" alt="">`;
+    if (!mobile) return one(src, '');
+    return one(src, 'only-desk') + one(mobile, 'only-mob');
+  }
   const state = { cat: 'todos', query: '', cart: [], coupon: null, cep: null };
 
   /* ---------- Dados ---------- */
@@ -1877,8 +2037,36 @@ const Art = (() => {
     r.setProperty('--marquee', main);
     r.setProperty('--serif', `"${V.fonteTitulos || 'Fraunces'}", Georgia, serif`);
     r.setProperty('--font', `"${V.fonteTexto || 'Red Hat Display'}", system-ui, sans-serif`);
-    if (V.texturaPapel === false) r.setProperty('--paper', 'none'); else r.removeProperty('--paper');
-    document.body.classList.toggle('no-lace', V.texturaRenda === false);
+    // Textura do fundo do site
+    const tex = V.texturaFundoTipo || (V.texturaPapel === false ? 'nenhuma' : 'papel');
+    if (tex === 'imagem' && V.texturaFundoImagem) {
+      r.setProperty('--paper', 'none');
+      r.setProperty('--tex-img', `url("${V.texturaFundoImagem}")`);
+      r.setProperty('--tex-size', V.texturaFundoModo === 'cobrir' ? 'cover' : `${Number(V.texturaFundoTamanho) || 320}px`);
+      r.setProperty('--tex-repeat', V.texturaFundoModo === 'cobrir' ? 'no-repeat' : 'repeat');
+      r.setProperty('--tex-op', String((Number(V.texturaFundoIntensidade ?? 35)) / 100));
+    } else if (tex === 'nenhuma') {
+      r.setProperty('--paper', 'none'); r.setProperty('--tex-img', 'none');
+    } else {
+      r.removeProperty('--paper'); r.removeProperty('--tex-img'); r.removeProperty('--tex-size'); r.removeProperty('--tex-repeat'); r.removeProperty('--tex-op');
+    }
+    // Decoração dos banners (renda, nenhuma ou imagem própria)
+    deco = {
+      tipo: V.decoracaoTipo || (V.texturaRenda === false ? 'nenhuma' : 'renda'),
+      img: V.decoracaoImagem, size: Number(V.decoracaoTamanho) || 360, op: (Number(V.decoracaoIntensidade ?? 25)) / 100,
+    };
+    if (deco.tipo === 'imagem' && !deco.img) deco.tipo = 'renda';
+    // Animações
+    const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    anim = reduce ? 'off' : ({ completas: 'full', suaves: 'soft', desligadas: 'off' }[V.animacoes] || 'full');
+    document.body.classList.remove('anim-full', 'anim-soft', 'anim-off');
+    document.body.classList.add('anim-' + anim);
+    // Rodapé com imagem
+    const ft = $('.footer');
+    if (V.rodapeImagem) {
+      ft.style.backgroundImage = `linear-gradient(color-mix(in srgb, var(--accent) 72%, transparent), color-mix(in srgb, var(--accent) 72%, transparent)), url("${V.rodapeImagem}")`;
+      ft.style.backgroundSize = 'cover'; ft.style.backgroundPosition = 'center';
+    }
     const tc = $('meta[name="theme-color"]'); if (tc) tc.content = bg;
 
     const fams = [...new Set([V.fonteTitulos || 'Fraunces', V.fonteTexto || 'Red Hat Display'])];
@@ -1897,6 +2085,12 @@ const Art = (() => {
     word.innerHTML = `${V.logoTextoPequeno ? `<small>${esc(V.logoTextoPequeno)}</small>` : ''}${esc(V.logoTexto || '')}`;
     word.hidden = V.mostrarNomeAoLadoDaLogo === false || !(V.logoTexto || V.logoTextoPequeno);
     $('#logo').setAttribute('aria-label', `${STORE.name} — início`);
+  }
+
+  function decoHTML(seed, color, dark) {
+    if (deco.tipo === 'nenhuma') return '';
+    if (deco.tipo === 'imagem') return `<div class="deco-img" style="background-image:url('${esc(deco.img)}');background-size:${deco.size}px;opacity:${deco.op}"></div>`;
+    return Art.banner(seed, [color], 6, dark ? .16 : .2);
   }
 
   /* ---------- Textos fixos ---------- */
@@ -1938,6 +2132,10 @@ const Art = (() => {
     $('#pay').innerHTML = (L.pagamentos || []).map((x) => `<span>${esc(x)}</span>`).join('');
     $('#copyright').textContent = `© ${new Date().getFullYear()} ${STORE.name}${L.cnpj ? ' · CNPJ ' + L.cnpj : ''}`;
     $('#cookieText').textContent = T.avisoCookies || '';
+    if (T.guiaMedidasImagem) {
+      const t = $('#sizeGuide .sg');
+      if (t) t.outerHTML = `<img src="${esc(T.guiaMedidasImagem)}" alt="Guia de medidas" style="width:100%;border-radius:8px;margin-bottom:12px">`;
+    }
   }
 
   /* ---------- Cabeçalho ---------- */
@@ -1978,16 +2176,20 @@ const Art = (() => {
     SLIDES = (D.banners || []).filter((b) => b.titulo || b.imagem || b.subtitulo);
     $('#hero').hidden = !SLIDES.length;
     if (!SLIDES.length) return;
+    const V = D.visual || {};
+    const mode = V.transicaoBanner || 'deslizar';
+    $('#hero').classList.add('hero--' + ({ deslizar: 'slide', esmaecer: 'fade', zoom: 'zoom' }[mode] || 'slide'));
     $('#heroTrack').innerHTML = SLIDES.map((s, i) => {
       const p = s.produto && byId[s.produto];
       const fg = s.corTexto || '#0f3244';
       const dark = !isLight(s.corFundo || '#e9e3dc');
-      const photo = s.imagem
-        ? `<img class="slide__bg" src="${esc(s.imagem)}" alt="">${s.titulo || s.subtitulo ? `<div class="slide__shade" style="--shade:${esc(s.corFundo || '#000')}"></div>` : ''}`
+      const hasText = s.titulo || s.subtitulo || s.botao;
+      const bg = s.imagem
+        ? `${media(s.imagem, s.imagemCelular, 'slide__bg')}${hasText && s.escurecer !== false ? `<div class="slide__shade" style="--shade:${esc(s.corFundo || '#000')}"></div>` : ''}`
         : '';
-      const lace = !s.imagem && s.renda !== false ? `<div class="slide__deco">${Art.banner(17 + i * 31, [fg], 6, dark ? .16 : .2)}</div>` : '';
+      const decoration = !s.imagem && s.renda !== false ? `<div class="slide__deco">${decoHTML(17 + i * 31, fg, dark)}</div>` : '';
       return `<article class="slide${s.imagem ? ' slide--photo' : ''}" style="--slide-bg:${esc(s.corFundo || '#e9e3dc')};--slide-fg:${esc(fg)};--slide-accent:${esc(s.corDestaque || fg)}" aria-label="Slide ${i + 1} de ${SLIDES.length}">
-        ${photo}${lace}
+        ${bg}${decoration}
         <div class="slide__content">
           ${s.subtitulo ? `<span class="slide__eyebrow">${esc(s.subtitulo)}</span>` : ''}
           ${s.titulo ? `<h1>${fmtTitle(s.titulo)}</h1>` : ''}
@@ -1997,7 +2199,8 @@ const Art = (() => {
       </article>`;
     }).join('');
     const many = SLIDES.length > 1;
-    $('#heroDots').innerHTML = many ? SLIDES.map((_, i) => `<button aria-label="Ir para o slide ${i + 1}"></button>`).join('') : '';
+    $('#heroDots').innerHTML = many ? SLIDES.map((_, i) => `<button aria-label="Ir para o slide ${i + 1}"><i></i></button>`).join('') : '';
+    $('#hero').style.setProperty('--slide-time', `${slideTime()}ms`);
     $('#heroPrev').hidden = $('#heroNext').hidden = !many;
     $$('#heroDots button').forEach((b, i) => b.addEventListener('click', () => goSlide(i)));
     $('#heroPrev').addEventListener('click', () => goSlide(slideIdx - 1));
@@ -2011,15 +2214,30 @@ const Art = (() => {
       if (Math.abs(dx) > 40) goSlide(slideIdx + (dx < 0 ? 1 : -1));
       x0 = null;
     });
+    // pausa quando o mouse está em cima
+    hero.addEventListener('mouseenter', () => { hero.classList.add('is-paused'); clearTimeout(slideTimer); });
+    hero.addEventListener('mouseleave', () => { hero.classList.remove('is-paused'); goSlide(slideIdx); });
     goSlide(0);
+  }
+  function slideTime() {
+    const vid = SLIDES[slideIdx] && isVideo(SLIDES[slideIdx].imagem);
+    const t = Number((D.visual || {}).tempoBanner) || 6;
+    return Math.max(2, vid ? Math.max(t, 8) : t) * 1000;
   }
   function goSlide(i, auto = true) {
     if (!SLIDES.length) return;
     slideIdx = (i + SLIDES.length) % SLIDES.length;
-    $('#heroTrack').style.transform = `translateX(-${slideIdx * 100}%)`;
-    $$('#heroDots button').forEach((b, k) => b.classList.toggle('is-active', k === slideIdx));
+    const slides = $$('#heroTrack .slide');
+    if ($('#hero').classList.contains('hero--slide')) $('#heroTrack').style.transform = `translateX(-${slideIdx * 100}%)`;
+    slides.forEach((s, k) => {
+      s.classList.toggle('is-active', k === slideIdx);
+      s.setAttribute('aria-hidden', k === slideIdx ? 'false' : 'true');
+      s.querySelectorAll('video').forEach((v) => { if (k === slideIdx) { v.currentTime = 0; v.play().catch(() => {}); } else v.pause(); });
+    });
+    $('#hero').style.setProperty('--slide-time', `${slideTime()}ms`);
+    $$('#heroDots button').forEach((b, k) => { b.classList.remove('is-active'); if (k === slideIdx) { void b.offsetWidth; b.classList.add('is-active'); } });
     clearTimeout(slideTimer);
-    if (auto && SLIDES.length > 1) slideTimer = setTimeout(() => goSlide(slideIdx + 1), 6000);
+    if (auto && SLIDES.length > 1 && !$('#hero').classList.contains('is-paused')) slideTimer = setTimeout(() => goSlide(slideIdx + 1), slideTime());
   }
 
   /* ---------- Vitrine ---------- */
@@ -2045,8 +2263,9 @@ const Art = (() => {
 
   function initChips() {
     const used = new Set(PRODUCTS.map((p) => p.categoria));
-    $('#chips').innerHTML = CATEGORIES.filter((c) => c.id === 'todos' || used.has(c.id))
+    $('#chips').innerHTML = '<span class="chips__ind" aria-hidden="true"></span>' + CATEGORIES.filter((c) => c.id === 'todos' || used.has(c.id))
       .map((c) => `<button class="chip" role="tab" data-chip="${esc(c.id)}">${esc(c.label)}</button>`).join('');
+    window.addEventListener('resize', moveIndicator);
     $('#chips').addEventListener('click', (e) => {
       const b = e.target.closest('[data-chip]');
       if (b) setCat(b.dataset.chip, false);
@@ -2069,7 +2288,9 @@ const Art = (() => {
     }
     $('#grid').innerHTML = list.map(card).join('');
     $('#emptyMsg').hidden = list.length > 0;
-    $$('#chips .chip').forEach((b) => b.classList.toggle('is-active', !state.query && b.dataset.chip === state.cat));
+    $$('#chips .chip').forEach((b) => { b.classList.toggle('is-active', !state.query && b.dataset.chip === state.cat); b.setAttribute('aria-selected', b.classList.contains('is-active')); });
+    moveIndicator();
+    if (booted) enterCards($('#grid')); else reveal($$('#grid .card'));
     const cat = CATEGORIES.find((c) => c.id === state.cat);
     $('#gridTitle').textContent = state.query
       ? `Resultados para “${state.query}”`
@@ -2087,9 +2308,20 @@ const Art = (() => {
   function initBrandBanner() {
     const T = D.textos || {};
     $('#brandBanner').hidden = !(T.marcaNome || T.marcaFrase);
-    $('#brandArt').innerHTML = Art.banner(7, [mix((D.visual || {}).corFundo || '#ebe5de', '#ffffff', .2)], 7, .14);
+    $('#brandArt').innerHTML = T.marcaFundo
+      ? `${media(T.marcaFundo, T.marcaFundoCelular, 'brand-banner__media')}<div class="brand-banner__shade"></div>`
+      : decoHTML(7, mix((D.visual || {}).corFundo || '#ebe5de', '#ffffff', .2), true).replace('opacity:.16', 'opacity:.14');
   }
   function initInsta() {
+    const own = ((D.textos || {}).instagramFotos || []).filter(Boolean);
+    if (own.length) {
+      $('#instaGrid').innerHTML = own.slice(0, 6).map((src) =>
+        `<a href="https://instagram.com/${esc(STORE.instagram)}" target="_blank" rel="noopener" class="insta__tile" aria-label="Ver no Instagram">
+          ${isVideo(src) ? `<video src="${esc(src)}" muted loop playsinline autoplay></video>` : `<img src="${esc(src)}" alt="" loading="lazy">`}
+          <span class="insta__hover"><svg viewBox="0 0 24 24">${SOCIAL.instagram[1]}</svg></span>
+        </a>`).join('');
+      return;
+    }
     const withPhotos = PRODUCTS.filter((p) => p.fotos.length);
     const picks = (withPhotos.length >= 6 ? withPhotos : [...withPhotos, ...PRODUCTS.filter((p) => !p.fotos.length)]).slice(0, 6);
     $('#instaGrid').innerHTML = picks.map((p, i) =>
@@ -2105,6 +2337,7 @@ const Art = (() => {
       const n = c.id === 'todos' ? PRODUCTS.length : PRODUCTS.filter((p) => p.categoria === c.id).length;
       return n ? `<a href="#loja" data-menu-cat="${esc(c.id)}">${esc(c.label)}<span>${n}</span></a>` : '';
     }).join('') + '<a href="#" data-open="sizeGuide">Guia de medidas</a><a href="#" class="js-whats">Atendimento</a>';
+    $$('#menuList a').forEach((el, i) => el.style.setProperty('--i', i));
     $('#menuBtn').addEventListener('click', () => openDrawer('#menuDrawer'));
     $('#menuList').addEventListener('click', (e) => {
       const a = e.target.closest('[data-menu-cat]');
@@ -2118,7 +2351,8 @@ const Art = (() => {
   /* ---------- Gavetas ---------- */
   function openDrawer(sel) {
     closeDrawers();
-    $(sel).classList.add('is-open');
+    $(sel).classList.add('is-open', 'is-opening');
+    setTimeout(() => $(sel).classList.remove('is-opening'), 900);
     $(sel).setAttribute('aria-hidden', 'false');
     $('#scrim').hidden = false;
     document.body.classList.add('lock');
@@ -2135,7 +2369,7 @@ const Art = (() => {
   function openProduct(id) {
     const p = byId[id];
     if (!p) return;
-    Object.assign(pm, { p, color: 0, size: p.tamanhos.length === 1 ? p.tamanhos[0] : null, qty: 1, img: 0 });
+    Object.assign(pm, { p, color: 0, size: p.tamanhos.length === 1 ? p.tamanhos[0] : null, qty: 1, img: 0, lastMain: null });
     $('#pmCat').textContent = (CATEGORIES.find((c) => c.id === p.categoria) || {}).label || '';
     $('#pmName').textContent = p.nome;
     const off = offPct(p);
@@ -2156,7 +2390,8 @@ const Art = (() => {
     const p = pm.p;
     const n = galleryCount(p, pm.color);
     pm.img = Math.min(pm.img, n - 1);
-    $('#pmMain').innerHTML = productImage(p, pm.color, pm.img);
+    const key = `${p.id}|${pm.color}|${pm.img}`;
+    if (pm.lastMain !== key) { $('#pmMain').innerHTML = productImage(p, pm.color, pm.img); pm.lastMain = key; }
     $('#pmThumbs').innerHTML = n > 1 ? Array.from({ length: n }, (_, i) =>
       `<button class="${i === pm.img ? 'is-active' : ''}" data-img="${i}" aria-label="Imagem ${i + 1}">${productImage(p, pm.color, i)}</button>`).join('') : '';
     $('#pmColorName').textContent = p.cores[pm.color].nome;
@@ -2176,7 +2411,7 @@ const Art = (() => {
   function initProductModal() {
     const dlg = $('#productModal');
     dlg.addEventListener('click', (e) => {
-      if (e.target === dlg) return dlg.close();
+      if (e.target === dlg) return closeDialog(dlg);
       const t = e.target.closest('button');
       if (!t) return;
       if (t.dataset.img) { pm.img = Number(t.dataset.img); renderPm(); }
@@ -2186,9 +2421,10 @@ const Art = (() => {
     });
     $('#pmAdd').addEventListener('click', () => {
       if (!pm.size) { $('#pmSizeError').hidden = false; return; }
+      flyToCart($('#pmMain'));
       addToCart(pm.p.id, pm.color, pm.size, pm.qty);
-      dlg.close();
-      openDrawer('#cartDrawer');
+      closeDialog(dlg);
+      setTimeout(() => openDrawer('#cartDrawer'), anim === 'off' ? 0 : 620);
     });
     $('#pmCepBtn').addEventListener('click', () => calcCep($('#pmCep'), $('#pmShip'), pm.p.price * pm.qty));
     bindCepMask($('#pmCep'));
@@ -2352,6 +2588,97 @@ const Art = (() => {
     window.open(whatsUrl(msg), '_blank', 'noopener');
   }
 
+  /* ---------- Animações ---------- */
+  let io = null;
+  function reveal(els) {
+    if (anim === 'off') return;
+    if (!io && 'IntersectionObserver' in window) {
+      io = new IntersectionObserver((ents) => ents.forEach((en) => {
+        if (en.isIntersecting) { en.target.classList.add('is-in'); io.unobserve(en.target); }
+      }), { rootMargin: '0px 0px -6% 0px', threshold: 0.06 });
+    }
+    els.forEach((el, i) => {
+      el.classList.add('reveal');
+      el.style.setProperty('--d', `${(i % 4) * 80}ms`);
+      if (io) io.observe(el); else el.classList.add('is-in');
+    });
+  }
+  function enterCards(box) {
+    if (anim === 'off') return;
+    [...box.children].forEach((c, i) => { c.style.setProperty('--d', `${Math.min(i, 11) * 45}ms`); c.classList.add('card--enter'); });
+  }
+  function moveIndicator() {
+    const ind = $('.chips__ind'), a = $('#chips .chip.is-active');
+    if (!ind) return;
+    if (!a) { ind.style.opacity = 0; return; }
+    Object.assign(ind.style, { opacity: 1, width: a.offsetWidth + 'px', height: a.offsetHeight + 'px', transform: `translate(${a.offsetLeft}px, ${a.offsetTop}px)` });
+  }
+  function closeDialog(d) {
+    if (!d || !d.open || d.classList.contains('is-closing')) return;
+    if (anim === 'off') return d.close();
+    d.classList.add('is-closing');
+    setTimeout(() => { d.classList.remove('is-closing'); d.close(); }, 210);
+  }
+  function flyToCart(from) {
+    if (anim === 'off' || !from) return;
+    const a = from.getBoundingClientRect(), b = $('#cartBtn').getBoundingClientRect();
+    const g = document.createElement('div');
+    g.className = 'fly';
+    g.innerHTML = from.innerHTML;
+    Object.assign(g.style, { left: a.left + 'px', top: a.top + 'px', width: a.width + 'px', height: a.height + 'px' });
+    document.body.appendChild(g);
+    const dx = b.left + b.width / 2 - (a.left + a.width / 2), dy = b.top + b.height / 2 - (a.top + a.height / 2);
+    g.animate([
+      { transform: 'translate(0,0) scale(1)', opacity: 1, borderRadius: '8px' },
+      { transform: `translate(${dx * .55}px, ${dy * .35}px) scale(.45)`, opacity: .95, borderRadius: '24px', offset: .55 },
+      { transform: `translate(${dx}px, ${dy}px) scale(.05)`, opacity: .4, borderRadius: '50%' },
+    ], { duration: 760, easing: 'cubic-bezier(.55,0,.35,1)' }).onfinish = () => g.remove();
+  }
+  function initAnimations() {
+    reveal($$('.section__head, #rail .card, .perk, .insta__head, .insta__tile, .brand-banner__text, .footer > *'));
+    // efeito de toque (ondinha) nos botões
+    document.addEventListener('pointerdown', (e) => {
+      if (anim === 'off') return;
+      const t = e.target.closest('.btn, .chip, .quick, .size');
+      if (!t || t.disabled) return;
+      const r = t.getBoundingClientRect(), d = Math.max(r.width, r.height) * 2.2;
+      const s = document.createElement('span');
+      s.className = 'ripple';
+      Object.assign(s.style, { width: d + 'px', height: d + 'px', left: (e.clientX - r.left - d / 2) + 'px', top: (e.clientY - r.top - d / 2) + 'px' });
+      t.appendChild(s);
+      setTimeout(() => s.remove(), 650);
+    });
+    // inclinação 3D dos cards seguindo o mouse
+    if (anim === 'full' && matchMedia('(hover: hover)').matches) {
+      let last = null;
+      document.addEventListener('pointermove', (e) => {
+        const m = e.target.closest && e.target.closest('.card__media');
+        if (last && last !== m) { last.style.transform = ''; last = null; }
+        if (!m) return;
+        const r = m.getBoundingClientRect();
+        const x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5;
+        m.style.transform = `translateY(-6px) perspective(900px) rotateX(${(-y * 7).toFixed(2)}deg) rotateY(${(x * 7).toFixed(2)}deg)`;
+        m.style.setProperty('--gx', `${(x + .5) * 100}%`); m.style.setProperty('--gy', `${(y + .5) * 100}%`);
+        last = m;
+      }, { passive: true });
+    }
+    // abrir/fechar descrições com altura animada
+    $$('details.acc').forEach((d) => {
+      d.querySelector('summary').addEventListener('click', (e) => {
+        if (anim === 'off') return;
+        e.preventDefault();
+        const p = d.querySelector('p');
+        if (d.open) {
+          p.animate([{ height: p.offsetHeight + 'px', opacity: 1 }, { height: '0px', opacity: 0 }], { duration: 240, easing: 'ease' }).onfinish = () => { d.open = false; };
+        } else {
+          d.open = true;
+          p.animate([{ height: '0px', opacity: 0 }, { height: p.offsetHeight + 'px', opacity: 1 }], { duration: 300, easing: 'cubic-bezier(.2,.8,.2,1)' });
+        }
+      });
+    });
+    requestAnimationFrame(() => document.body.classList.add('is-ready'));
+  }
+
   /* ---------- Utilidades ---------- */
   let toastTimer;
   function toast(text) {
@@ -2373,7 +2700,7 @@ const Art = (() => {
       if (open) { e.preventDefault(); closeDrawers(); $('#' + open.dataset.open).showModal(); return; }
       if (e.target.closest('[data-close]')) {
         const dlg = e.target.closest('dialog');
-        if (dlg) dlg.close(); else closeDrawers();
+        if (dlg) closeDialog(dlg); else closeDrawers();
         return;
       }
       if (e.target.closest('.js-whats')) {
@@ -2386,7 +2713,8 @@ const Art = (() => {
       if (e.key === 'Enter' && e.target.classList?.contains('card')) openProduct(e.target.dataset.id);
     });
     $('#scrim').addEventListener('click', closeDrawers);
-    $('#sizeGuide').addEventListener('click', (e) => { if (e.target.id === 'sizeGuide') e.target.close(); });
+    $('#sizeGuide').addEventListener('click', (e) => { if (e.target.id === 'sizeGuide') closeDialog(e.target); });
+    $$('dialog').forEach((d) => d.addEventListener('cancel', (e) => { e.preventDefault(); closeDialog(d); }));
     if (!isPreview && !store.get('ruah.cookies', false) && (D.textos || {}).avisoCookies) $('#cookie').hidden = false;
     $('#cookieOk').addEventListener('click', () => { $('#cookie').hidden = true; store.set('ruah.cookies', true); });
   }
@@ -2408,6 +2736,8 @@ const Art = (() => {
     initCart();
     initGlobal();
     renderCart();
+    initAnimations();
+    booted = true;
   }
 
   /* Prévia ao vivo dentro do painel (admin.html) */

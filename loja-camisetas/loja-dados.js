@@ -40,8 +40,11 @@ window.LOJA_DADOS = {
     "logoTextoPequeno": "LOJA",
     "logoTexto": "RUAH",
     "mostrarNomeAoLadoDaLogo": true,
-    "texturaPapel": true,
-    "texturaRenda": true
+    "texturaFundoTipo": "papel",
+    "decoracaoTipo": "renda",
+    "animacoes": "completas",
+    "transicaoBanner": "deslizar",
+    "tempoBanner": 6
   },
   "textos": {
     "tituloVitrine": "Todo o site com descontos!",
@@ -67,7 +70,8 @@ window.LOJA_DADOS = {
         "texto": "Site protegido com SSL"
       }
     ],
-    "avisoCookies": "Ao navegar por este site você aceita o uso de cookies para melhorar sua experiência de compra."
+    "avisoCookies": "Ao navegar por este site você aceita o uso de cookies para melhorar sua experiência de compra.",
+    "instagramFotos": []
   },
   "banners": [
     {

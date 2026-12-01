@@ -102,6 +102,39 @@
     return png ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', 0.85);
   }
 
+  const isVideo = (src) => /^data:video\//.test(src || '') || /\.(mp4|webm|mov|m4v|ogv)(\?|#|$)/i.test(src || '');
+  const mediaPrev = (src, cls = '') => isVideo(src)
+    ? `<video class="${cls}" src="${esc(src)}" muted loop playsinline autoplay></video>`
+    : `<img class="${cls}" src="${esc(src)}" alt="">`;
+  const MB = 1024 * 1024;
+  /* Imagem (redimensionada), GIF (mantém animação) ou vídeo (mantém o arquivo) */
+  async function processMedia(file, { max = 2000, allowVideo = true, png = false } = {}) {
+    if (file.type.startsWith('video/')) {
+      if (!allowVideo) throw new Error('Aqui só aceita imagem.');
+      if (file.size > 20 * MB) throw new Error(`Vídeo de ${(file.size / MB).toFixed(0)} MB é grande demais. Comprima para menos de 20 MB ou use o campo de link.`);
+      if (file.size > 6 * MB) toast(`Vídeo de ${(file.size / MB).toFixed(1)} MB: vai deixar a loja mais lenta. Ideal: até 6 MB.`);
+      return readFile(file);
+    }
+    if (file.type === 'image/gif') {
+      if (file.size > 10 * MB) throw new Error('GIF grande demais (máx. 10 MB). Prefira vídeo MP4, que é bem mais leve.');
+      return readFile(file);
+    }
+    return processImage(file, { max, png });
+  }
+  /* Bloco de envio de mídia com prévia, link e remoção */
+  function mediaField(label, path, o = {}) {
+    const v = get(path) || '';
+    const accept = o.video === false ? 'image/*' : 'image/*,video/mp4,video/webm,video/quicktime';
+    const isData = v.startsWith('data:');
+    return `<div class="field media-field"><span>${label}</span>
+      ${v ? `<div class="media-prev ${o.small ? 'media-prev--sm' : ''}">${mediaPrev(v)}</div>
+        <div class="row" style="margin:8px 0"><label class="btn btn--ghost btn--sm" style="cursor:pointer">Trocar<input type="file" hidden accept="${accept}" data-upload="${o.kind || 'media'}" data-path="${path}"></label><button class="btn btn--danger btn--sm" data-act="clear" data-path="${path}">Remover</button></div>`
+        : `<label class="upload upload--wide">${o.cta || 'Enviar imagem'}${o.video === false ? '' : ', GIF ou vídeo'}<br><span class="muted" style="font-weight:400">${o.tip || ''}</span><input type="file" accept="${accept}" data-upload="${o.kind || 'media'}" data-path="${path}"></label>`}
+      ${o.link === false ? '' : `<input type="text" class="input" style="margin-top:6px" data-path="${path}" data-rr value="${isData ? '' : esc(v)}" placeholder="ou cole um link / caminho (ex.: videos/banner.mp4)">`}
+      ${o.hint ? `<small>${o.hint}</small>` : ''}
+    </div>`;
+  }
+
   /* ---------- Campos ---------- */
   const hint = (o) => (o.hint ? `<small>${o.hint}</small>` : '');
   const F = {
@@ -115,6 +148,7 @@
       return `<label class="check"><input type="checkbox" data-path="${path}" data-type="bool" ${on ? 'checked' : ''} ${o.rr ? 'data-rr' : ''}>${label}</label>`;
     },
     list: (label, path, o = {}) => `<label class="field"><span>${label}</span><input type="text" data-path="${path}" data-type="list" value="${esc((get(path) || []).join(', '))}" placeholder="${esc(o.ph || '')}" ${o.rr ? 'data-rr' : ''}>${hint(o)}</label>`,
+    range: (label, path, o = {}) => `<label class="field"><span>${label} <b class="range-val">${esc(get(path) ?? o.def ?? '')}${o.unit || ''}</b></span><input type="range" data-path="${path}" data-type="num" data-unit="${o.unit || ''}" min="${o.min ?? 0}" max="${o.max ?? 100}" step="${o.step || 1}" value="${esc(get(path) ?? o.def ?? 0)}">${hint(o)}</label>`,
     color: (label, path, o = {}) => `<label class="field"><span>${label}</span><div class="color"><input type="color" data-path="${path}" value="${esc(get(path) || '#000000')}"><input type="text" data-path="${path}" value="${esc(get(path) || '')}" maxlength="7"></div>${hint(o)}</label>`,
   };
   const ic = {
@@ -252,9 +286,66 @@
       <div class="font-sample" style="font-family:'${esc(V.fonteTexto)}';font-size:15px">Camiseta oversized em algodão · R$ 129,90</div>
     </div>
     <div class="card">
-      <h2 class="card__title">Texturas</h2>
-      ${F.check('Textura de papel/linho no fundo', 'visual.texturaPapel')}
-      ${F.check('Rendas decorativas nos banners', 'visual.texturaRenda')}
+      <h2 class="card__title">Animações</h2>
+      ${F.select('Nível de animação', 'visual.animacoes', [['completas', 'Completas (cards em 3D, zoom nas fotos, produto voando para o carrinho)'], ['suaves', 'Suaves (só transições leves)'], ['desligadas', 'Desligadas']])}
+      ${F.select('Troca dos banners', 'visual.transicaoBanner', [['deslizar', 'Deslizar para o lado'], ['esmaecer', 'Esmaecer (fade)'], ['zoom', 'Zoom suave']])}
+      ${F.range('Tempo de cada banner', 'visual.tempoBanner', { min: 3, max: 15, def: 6, unit: ' s', hint: 'Banners com vídeo ficam pelo menos 8 s' })}
+      <p class="muted" style="font-size:12px;margin:0">Quem configurou o celular para reduzir movimento vê a loja sem animações.</p>
+    </div>
+    <p class="muted">Texturas, fundos e outras imagens ficam em <a href="#" data-go="imagens">Imagens e texturas</a>.</p>`;
+  };
+
+  S.imagens = () => {
+    const V = data.visual, T = data.textos;
+    const tex = V.texturaFundoTipo || (V.texturaPapel === false ? 'nenhuma' : 'papel');
+    const dec = V.decoracaoTipo || (V.texturaRenda === false ? 'nenhuma' : 'renda');
+    T.instagramFotos = T.instagramFotos || [];
+    return `
+    <h1 class="h1">Imagens e texturas</h1>
+    <p class="lead">Troque qualquer imagem de fundo e textura da loja. Fotos de produtos ficam em <a href="#" data-go="produtos">Produtos</a>, e a logo em <a href="#" data-go="visual">Visual e logo</a>.</p>
+
+    <div class="card">
+      <h2 class="card__title">Textura do fundo do site</h2>
+      ${F.select('Tipo', 'visual.texturaFundoTipo', [['papel', 'Papel / linho (padrão)'], ['nenhuma', 'Nenhuma (cor lisa)'], ['imagem', 'Minha imagem']], { rr: true })}
+      ${tex === 'imagem' ? `
+        ${mediaField('Imagem da textura', 'visual.texturaFundoImagem', { video: false, kind: 'texture', cta: 'Enviar textura', tip: 'Uma imagem que se repete bem (padrão, tecido, papel…)', small: true })}
+        ${F.select('Como aplicar', 'visual.texturaFundoModo', [['repetir', 'Repetir (padrão/ladrilho)'], ['cobrir', 'Cobrir a tela toda (foto)']], { rr: true })}
+        ${V.texturaFundoModo === 'cobrir' ? '' : F.range('Tamanho de cada repetição', 'visual.texturaFundoTamanho', { min: 80, max: 900, step: 10, def: 320, unit: ' px' })}
+        ${F.range('Intensidade', 'visual.texturaFundoIntensidade', { min: 5, max: 100, def: 35, unit: '%' })}` : ''}
+    </div>
+
+    <div class="card">
+      <h2 class="card__title">Decoração dos banners <small>a renda atrás dos banners e da faixa da marca</small></h2>
+      ${F.select('Tipo', 'visual.decoracaoTipo', [['renda', 'Renda (padrão)'], ['nenhuma', 'Nenhuma'], ['imagem', 'Minha imagem']], { rr: true })}
+      ${dec === 'imagem' ? `
+        ${mediaField('Imagem da decoração', 'visual.decoracaoImagem', { video: false, kind: 'texture', cta: 'Enviar decoração', tip: 'PNG com fundo transparente fica melhor', small: true })}
+        ${F.range('Tamanho', 'visual.decoracaoTamanho', { min: 80, max: 1200, step: 10, def: 360, unit: ' px' })}
+        ${F.range('Intensidade', 'visual.decoracaoIntensidade', { min: 5, max: 100, def: 25, unit: '%' })}` : ''}
+    </div>
+
+    <div class="card">
+      <h2 class="card__title">Fundo da faixa da marca</h2>
+      ${mediaField('Imagem, GIF ou vídeo', 'textos.marcaFundo', { cta: 'Enviar fundo', tip: 'Horizontal. Vazio = cor principal com decoração', hint: 'Fica com um véu da cor principal por cima para o texto aparecer.' })}
+      ${data.textos.marcaFundo ? mediaField('Versão para celular (opcional)', 'textos.marcaFundoCelular', { cta: 'Enviar versão vertical', small: true }) : ''}
+    </div>
+
+    <div class="card">
+      <h2 class="card__title">Fundo do rodapé</h2>
+      ${mediaField('Imagem', 'visual.rodapeImagem', { video: false, cta: 'Enviar imagem do rodapé', tip: 'Vazio = cor principal lisa', small: true })}
+    </div>
+
+    <div class="card">
+      <h2 class="card__title">Fotos da seção do Instagram <small>até 6 · vazio = usa fotos dos produtos</small></h2>
+      <div class="photos photos--sq">
+        ${T.instagramFotos.map((f, k) => `<div class="photo">${mediaPrev(f)}<span class="photo__tag">${k + 1}</span>
+          <div class="photo__actions">${k ? `<button data-act="insta-left" data-i="${k}" title="Mover">${ic.left}</button>` : ''}<button data-act="insta-del" data-i="${k}" title="Remover">${ic.trash}</button></div></div>`).join('')}
+        ${T.instagramFotos.length < 6 ? `<label class="upload">+ Enviar<input type="file" accept="image/*,video/mp4,video/webm" multiple data-upload="photos" data-max="6" data-path="textos.instagramFotos"></label>` : ''}
+      </div>
+    </div>
+
+    <div class="card">
+      <h2 class="card__title">Guia de medidas</h2>
+      ${mediaField('Imagem da tabela de medidas', 'textos.guiaMedidasImagem', { video: false, cta: 'Enviar tabela', tip: 'Vazio = tabela padrão do site', small: true, link: false })}
     </div>`;
   };
 
@@ -326,8 +417,9 @@
       return `
       <div class="card">
         <div class="card__title">Banner ${i + 1}<span class="row">${listBtns('banner', i, list.length, `<button class="icon" data-act="banner-focus" data-i="${i}" title="Ver na prévia">${ic.eye}</button>`)}</span></div>
-        ${b.imagem ? `<div class="banner-prev"><img src="${esc(b.imagem)}" alt=""></div><button class="btn btn--ghost btn--sm" data-act="banner-img-del" data-i="${i}">Remover foto</button><div style="height:12px"></div>`
-          : `<label class="upload upload--wide" style="margin-bottom:14px">Enviar foto para o banner (opcional)<br><span class="muted" style="font-weight:400">Ideal: 1920×1080, horizontal</span><input type="file" accept="image/*" data-upload="banner" data-path="banners.${i}.imagem"></label>`}
+        ${mediaField('Fundo do banner (opcional)', `banners.${i}.imagem`, { cta: 'Enviar imagem', tip: 'Ideal: 1920×1080 horizontal · vídeo MP4 até 6 MB', hint: 'Vídeos ficam sem som e em repetição. Sem fundo, o banner usa cor + decoração + peça em destaque.' })}
+        ${b.imagem ? `${mediaField('Versão para celular (opcional)', `banners.${i}.imagemCelular`, { cta: 'Enviar versão vertical', tip: 'Ideal: 1080×1350 ou 1080×1920', small: true })}
+          ${F.check('Escurecer o fundo para o texto aparecer', `banners.${i}.escurecer`)}` : ''}
         ${F.text('Texto pequeno (acima)', `banners.${i}.subtitulo`)}
         ${F.area('Título', `banners.${i}.titulo`, { rows: 2, hint: 'Coloque *entre asteriscos* a palavra que fica em destaque. Ex.: Sopro de *vida*' })}
         <div class="grid2">
@@ -522,6 +614,7 @@
       el.previousElementSibling.value = el.value;
     }
     if (el.type === 'color') el.nextElementSibling.value = el.value;
+    if (el.type === 'range') { const v = el.closest('.field').querySelector('.range-val'); if (v) v.textContent = el.value + (el.dataset.unit || ''); }
     set(el.dataset.path, readInput(el));
     afterFieldChange(el.dataset.path);
     changed();
@@ -550,12 +643,17 @@
     const files = [...el.files];
     if (!files.length) return;
     const kind = el.dataset.upload, path = el.dataset.path;
-    toast('Processando imagem…');
+    toast(files[0].type.startsWith('video/') ? 'Carregando vídeo…' : 'Processando imagem…');
     try {
       if (kind === 'photos') {
         const arr = get(path) || [];
-        for (const f of files) arr.push(await processImage(f, { max: 1400 }));
+        const max = Number(el.dataset.max) || 99;
+        for (const f of files.slice(0, Math.max(0, max - arr.length))) arr.push(await processMedia(f, { max: 1400 }));
         set(path, arr);
+      } else if (kind === 'media') {
+        set(path, await processMedia(files[0], { max: 2000 }));
+      } else if (kind === 'texture') {
+        set(path, await processMedia(files[0], { max: 1600, allowVideo: false, png: files[0].type === 'image/png' }));
       } else if (kind === 'logo') {
         set(path, await processImage(files[0], { max: 600, png: true }));
       } else if (kind === 'banner') {
@@ -563,10 +661,11 @@
       } else {
         set(path, await processImage(files[0], { max: 1400 }));
       }
-      toast('Imagem adicionada');
+      toast('Pronto! Veja na prévia.');
       changed();
       rerender();
-    } catch { toast('Não consegui ler essa imagem. Tente JPG ou PNG.'); }
+    } catch (err) { toast(err && err.message && !/Event/.test(err.message) ? err.message : 'Não consegui ler esse arquivo. Tente JPG, PNG, GIF ou MP4.'); }
+    el.value = '';
   }
 
   /* ---------- Ações ---------- */
@@ -623,6 +722,9 @@
 
     preset: (i) => { const [, f, t, p, d] = PRESETS[i]; Object.assign(data.visual, { corFundo: f, corTexto: t, corPrincipal: p, corDestaque: d }); changed({ rerender: true }); },
     'logo-reset': () => { data.visual.logo = ''; changed({ rerender: true }); },
+    clear: (_, el) => { set(el.dataset.path, ''); changed({ rerender: true }); },
+    'insta-del': (k) => { data.textos.instagramFotos.splice(k, 1); changed({ rerender: true }); },
+    'insta-left': (k) => { move(data.textos.instagramFotos, k, -1); changed({ rerender: true }); },
 
     'publish-js': () => {
       const content = `/* ==========================================================\n   DADOS DA LOJA\n   Este arquivo é gerado pelo painel (admin.html).\n   Para mudar a loja, abra o painel, edite e clique em\n   "Publicar" para baixar uma nova versão deste arquivo.\n   ========================================================== */\nwindow.LOJA_DADOS = ${JSON.stringify(data, null, 2)};\n`;
@@ -637,7 +739,7 @@
 
   document.addEventListener('click', (e) => {
     const goBtn = e.target.closest('[data-go]');
-    if (goBtn) { go(goBtn.dataset.go); return; }
+    if (goBtn) { e.preventDefault(); go(goBtn.dataset.go); return; }
     const a = e.target.closest('[data-act]');
     if (!a) return;
     if (e.target.closest('[data-stop]') && a.dataset.act === 'prod-open') return;
