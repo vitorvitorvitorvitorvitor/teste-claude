@@ -68,7 +68,9 @@
     if (preview) { clearTimeout(previewTimer); previewTimer = setTimeout(reloadPreview, 450); }
     if (rerender) render();
     $('#topName').textContent = `Painel · ${(data.loja || {}).nome || 'Minha loja'}`;
+    syncAdminIcon();
   }
+  function syncAdminIcon() { const v = data.visual || {}; $('#adminIcon').href = v.favicon || v.logo || 'logo.svg'; }
   function isDirty() { return JSON.stringify(data) !== JSON.stringify(PUBLISHED); }
   function updateStatus(ok = true) {
     const s = $('#status');
@@ -133,6 +135,27 @@
       ${o.link === false ? '' : `<input type="text" class="input" style="margin-top:6px" data-path="${path}" data-rr value="${isData ? '' : esc(v)}" placeholder="ou cole um link / caminho (ex.: videos/banner.mp4)">`}
       ${o.hint ? `<small>${o.hint}</small>` : ''}
     </div>`;
+  }
+
+  /* Ícone da aba: quadrado 256×256 (SVG e ICO passam direto quando não há ajustes) */
+  async function makeIcon(file) {
+    const V = data.visual;
+    const bgc = V.faviconFundo && /^#[0-9a-f]{6}$/i.test(V.faviconFundo) ? V.faviconFundo : null;
+    const plain = !bgc && !V.faviconRedondo && (V.faviconAjuste || 'inteira') === 'inteira';
+    if (plain && (file.type === 'image/svg+xml' || /\.ico$/i.test(file.name))) return readFile(file);
+    const url = await readFile(file);
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+    const N = 256, c = document.createElement('canvas');
+    c.width = c.height = N;
+    const g = c.getContext('2d');
+    if (V.faviconRedondo) { g.beginPath(); g.arc(N / 2, N / 2, N / 2, 0, Math.PI * 2); g.clip(); }
+    if (bgc) { g.fillStyle = bgc; g.fillRect(0, 0, N, N); }
+    const w = img.naturalWidth || img.width || N, h = img.naturalHeight || img.height || N;
+    const fill = V.faviconAjuste === 'preencher';
+    const k = fill ? Math.max(N / w, N / h) : Math.min(N / w, N / h) * (bgc || V.faviconRedondo ? .78 : 1);
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(img, (N - w * k) / 2, (N - h * k) / 2, w * k, h * k);
+    return c.toDataURL('image/png');
   }
 
   /* ---------- Campos ---------- */
@@ -294,6 +317,47 @@
       <p class="muted" style="font-size:12px;margin:0">Com essa opção ligada, essas pessoas veem as transições, mas sem efeito 3D nem zoom nas fotos.</p>
     </div>
     <p class="muted">Texturas, fundos e outras imagens ficam em <a href="#" data-go="imagens">Imagens e texturas</a>.</p>`;
+  };
+
+  S.icone = () => {
+    const V = data.visual, L = data.loja;
+    const icon = V.favicon || V.logo || 'logo.svg';
+    const title = L.tituloAba || L.nome || 'Minha loja';
+    const tab = (theme) => `
+      <div class="tabmock tabmock--${theme}">
+        <div class="tabmock__bar">
+          <span class="tabmock__dots"><i></i><i></i><i></i></span>
+          <div class="tabmock__tab is-on"><img src="${esc(icon)}" alt=""><span>${esc(title)}</span><b>&times;</b></div>
+          <div class="tabmock__tab"><span class="tabmock__ph"></span><span>Nova guia</span></div>
+        </div>
+        <div class="tabmock__url">sualoja.com.br</div>
+      </div>`;
+    return `
+    <h1 class="h1">Ícone da aba</h1>
+    <p class="lead">É a imagem pequena que aparece na aba do navegador, nos favoritos e quando alguém salva a loja na tela inicial do celular.</p>
+    <div class="card">
+      <h2 class="card__title">Como fica</h2>
+      ${tab('light')}${tab('dark')}
+      <div class="row" style="gap:16px;margin-top:14px;align-items:flex-end">
+        ${[16, 32, 64, 128].map((s) => `<div style="text-align:center"><div class="icon-sample" style="width:${s}px;height:${s}px"><img src="${esc(icon)}" alt=""></div><small class="muted">${s}px</small></div>`).join('')}
+        <div style="text-align:center"><div class="icon-sample icon-sample--app"><img src="${esc(icon)}" alt=""></div><small class="muted">celular</small></div>
+      </div>
+    </div>
+    <div class="card">
+      <h2 class="card__title">Imagem do ícone</h2>
+      ${V.favicon ? `<p class="muted" style="margin-top:0">Usando um ícone próprio.</p>
+        <div class="row"><label class="btn btn--primary" style="cursor:pointer">Trocar ícone<input type="file" hidden accept="image/*,.ico" data-upload="favicon" data-path="visual.favicon"></label>
+        <button class="btn btn--ghost" data-act="clear" data-path="visual.favicon">Usar a logo da loja</button></div>`
+        : `<p class="muted" style="margin-top:0">Agora o ícone é a logo da loja. Envie uma imagem para usar outro.</p>
+        <label class="upload upload--wide">Enviar ícone<br><span class="muted" style="font-weight:400">Quadrado, de preferência PNG ou SVG com fundo transparente (mín. 192×192)</span><input type="file" accept="image/*,.ico" data-upload="favicon" data-path="visual.favicon"></label>`}
+      ${F.select('Ajuste da imagem', 'visual.faviconAjuste', [['inteira', 'Mostrar a imagem inteira'], ['preencher', 'Preencher o quadrado (corta as sobras)']], { hint: 'Vale para o próximo envio' })}
+      ${F.color('Cor de fundo do ícone (opcional)', 'visual.faviconFundo', { hint: 'Útil quando o ícone some em abas escuras. Vale para o próximo envio' })}
+      <label class="check"><input type="checkbox" data-path="visual.faviconRedondo" data-type="bool" ${V.faviconRedondo ? 'checked' : ''}>Fundo redondo (vale para o próximo envio)</label>
+    </div>
+    <div class="card">
+      <h2 class="card__title">Texto da aba</h2>
+      ${F.text('Título que aparece na aba', 'loja.tituloAba', { ph: L.nome || '', hint: 'Vazio = usa o nome da loja. Ex.: Loja RUAH · Vestuário cristão' })}
+    </div>`;
   };
 
   S.imagens = () => {
@@ -638,6 +702,7 @@
     const b = path.match(/^banners\.(\d+)\./); if (b) { focus.slide = +b[1]; focus.open = null; }
     const pr = path.match(/^produtos\.(\d+)\./); if (pr) { focus.open = data.produtos[+pr[1]].id; focus.slide = null; }
     if (path.startsWith('loja.nome')) $('#topName').textContent = `Painel · ${data.loja.nome}`;
+    if (view.section === 'icone' && path === 'loja.tituloAba') $$('.tabmock__tab.is-on span').forEach((el) => { el.textContent = data.loja.tituloAba || data.loja.nome; });
   }
 
   async function handleUpload(el) {
@@ -653,6 +718,8 @@
         set(path, arr);
       } else if (kind === 'media') {
         set(path, await processMedia(files[0], { max: 2000 }));
+      } else if (kind === 'favicon') {
+        set(path, await makeIcon(files[0]));
       } else if (kind === 'texture') {
         set(path, await processMedia(files[0], { max: 1600, allowVideo: false, png: files[0].type === 'image/png' }));
       } else if (kind === 'logo') {
@@ -809,6 +876,7 @@
     if (!Array.isArray(data.textos.vantagens)) data.textos.vantagens = [];
     $('#topName').textContent = `Painel · ${data.loja.nome || 'Minha loja'}`;
     updateStatus();
+    syncAdminIcon();
     render();
     reloadPreview();
   })();

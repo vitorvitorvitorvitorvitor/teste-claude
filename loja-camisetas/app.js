@@ -165,8 +165,11 @@
         img.src = V.logo; img.alt = '';
         el.replaceWith(img);
       });
-      $('#favicon').href = V.logo;
     }
+    // Ícone da aba: o enviado no painel, senão a logo
+    const icon = V.favicon || V.logo || 'logo.svg';
+    $('#favicon').href = icon;
+    $('#appleIcon').href = icon;
     const word = $('#logoWord');
     word.innerHTML = `${V.logoTextoPequeno ? `<small>${esc(V.logoTextoPequeno)}</small>` : ''}${esc(V.logoTexto || '')}`;
     word.hidden = V.mostrarNomeAoLadoDaLogo === false || !(V.logoTexto || V.logoTextoPequeno);
@@ -193,7 +196,7 @@
   };
   function renderTexts() {
     const T = D.textos || {}, L = D.loja || {};
-    document.title = STORE.name;
+    document.title = (D.loja || {}).tituloAba || STORE.name;
     $('#brandWord').textContent = T.marcaNome || '';
     $('#brandPhrase').textContent = T.marcaFrase || '';
     $('#railTitle').textContent = T.tituloLancamentos || 'Lançamentos';
