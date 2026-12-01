@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Semear Store · Fé que se veste</title>
+<meta name="description" content="Semear Store — camisetas, oversized, camisas e moletons com estampas de fé. Parcele em até 4x sem juros e ganhe desconto no PIX.">
+<meta name="theme-color" content="#0b0b0b">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@400;500;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<!-- ===== Cabeçalho fixo (faixa de cupom + barra) ===== -->
+<header class="header" id="header">
+  <div class="marquee" aria-label="Promoção">
+    <div class="marquee__track" id="marquee"></div>
+  </div>
+
+  <div class="bar">
+    <div class="bar__left">
+      <button class="icon-btn" id="menuBtn" aria-label="Abrir menu">
+        <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+      <form class="search" id="searchForm" role="search">
+        <input type="search" id="searchInput" placeholder="Buscar" aria-label="Buscar produtos">
+        <button aria-label="Buscar"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg></button>
+      </form>
+    </div>
+
+    <a href="#" class="logo" id="logo" aria-label="Semear Store — início">
+      <svg viewBox="0 0 120 40" aria-hidden="true">
+        <ellipse cx="60" cy="20" rx="57" ry="17" fill="none" stroke="currentColor" stroke-width="3" transform="rotate(-6 60 20)"/>
+        <text x="60" y="27" text-anchor="middle" font-family="Red Hat Display, sans-serif" font-weight="900" font-size="21" fill="currentColor" letter-spacing="-.5">semear</text>
+      </svg>
+    </a>
+
+    <div class="bar__right">
+      <button class="icon-btn show-sm" id="mSearchBtn" aria-label="Buscar"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg></button>
+      <button class="pill hide-sm" id="accountBtn">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>
+        Minha conta
+        <svg viewBox="0 0 24 24" class="chev"><path d="m6 9 6 6 6-6"/></svg>
+      </button>
+      <button class="icon-btn bag" id="cartBtn" aria-label="Abrir carrinho">
+        <svg viewBox="0 0 24 24"><path d="M5 8h14l-1 12H6z"/><path d="M9 8V7a3 3 0 0 1 6 0v1"/></svg>
+        <span class="bag__count" id="cartCount">0</span>
+      </button>
+    </div>
+  </div>
+  <div class="mobile-search" id="mobileSearch">
+    <form class="search" id="mSearchForm" role="search">
+      <input type="search" id="mSearchInput" placeholder="Buscar camisetas, frases..." aria-label="Buscar produtos">
+      <button aria-label="Buscar"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg></button>
+    </form>
+  </div>
+</header>
+
+<main>
+  <!-- ===== Banner principal (carrossel) ===== -->
+  <section class="hero" id="hero" aria-roledescription="carrossel" aria-label="Destaques">
+    <div class="hero__track" id="heroTrack"></div>
+    <button class="hero__arrow hero__arrow--prev" id="heroPrev" aria-label="Anterior"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
+    <button class="hero__arrow hero__arrow--next" id="heroNext" aria-label="Próximo"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
+    <div class="hero__dots" id="heroDots"></div>
+  </section>
+
+  <!-- ===== Vitrine principal ===== -->
+  <section class="section" id="loja">
+    <div class="section__head">
+      <h2 class="section__title" id="gridTitle">Todo o site com descontos!</h2>
+      <div class="chips" id="chips" role="tablist" aria-label="Categorias"></div>
+    </div>
+    <div class="grid" id="grid"></div>
+    <p class="empty" id="emptyMsg" hidden>Nenhum produto encontrado para essa busca.</p>
+  </section>
+
+  <!-- ===== Banner de marca ===== -->
+  <section class="brand-banner" aria-label="Semear Store">
+    <div class="brand-banner__art" id="brandArt"></div>
+    <div class="brand-banner__text">
+      <div class="brand-banner__logo">semear</div>
+      <p>Fé que se veste.</p>
+    </div>
+  </section>
+
+  <!-- ===== Lançamentos em carrossel ===== -->
+  <section class="section">
+    <div class="section__head">
+      <h2 class="section__title">Lançamentos</h2>
+      <div class="scroll-btns">
+        <button class="icon-btn round" data-scroll="-1" aria-label="Voltar"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
+        <button class="icon-btn round" data-scroll="1" aria-label="Avançar"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
+      </div>
+    </div>
+    <div class="rail" id="rail"></div>
+  </section>
+
+  <!-- ===== Benefícios ===== -->
+  <section class="perks">
+    <div class="perk"><svg viewBox="0 0 24 24"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="17.5" r="1.5"/><circle cx="17" cy="17.5" r="1.5"/></svg><div><b>Enviamos para todo o Brasil</b><span>Frete grátis acima de R$ 299</span></div></div>
+    <div class="perk"><svg viewBox="0 0 24 24"><path d="M12 3 3 12l9 9 9-9z"/><path d="m8 12 4-4 4 4-4 4z"/></svg><div><b>5% OFF no PIX</b><span>Aprovação na hora</span></div></div>
+    <div class="perk"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M3 10h18"/></svg><div><b>4x sem juros</b><span>Em todos os cartões</span></div></div>
+    <div class="perk"><svg viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg><div><b>Compra segura</b><span>Site protegido com SSL</span></div></div>
+  </section>
+</main>
+
+<!-- ===== Rodapé ===== -->
+<footer class="footer">
+  <div class="footer__social">
+    <a href="#" aria-label="Instagram"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r=".6" fill="currentColor"/></svg></a>
+    <a href="#" aria-label="TikTok"><svg viewBox="0 0 24 24"><path d="M14 3v11.5a3.5 3.5 0 1 1-3.5-3.5M14 3c.5 3 2.5 5 6 5"/></svg></a>
+    <a href="#" aria-label="YouTube"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="4"/><path d="m10 9 5 3-5 3z"/></svg></a>
+  </div>
+  <nav class="footer__links" aria-label="Institucional">
+    <a href="#">Início</a>
+    <a href="#">Sobre a Semear</a>
+    <a href="#" data-open="sizeGuide">Guia de medidas</a>
+    <a href="#">Política de troca</a>
+    <a href="#">Contato</a>
+  </nav>
+  <ul class="footer__contact">
+    <li><svg viewBox="0 0 24 24"><path d="M4 20l1.3-4A8 8 0 1 1 8 18.7z"/></svg><a href="#" class="js-whats">(11) 90000-0000</a></li>
+    <li><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg><a href="mailto:contato@semear.exemplo">contato@semear.exemplo</a></li>
+    <li><svg viewBox="0 0 24 24"><path d="M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg><span>Rua Exemplo, 123 · Centro · São Paulo - SP</span></li>
+  </ul>
+  <div class="footer__pay" aria-label="Formas de pagamento">
+    <span>PIX</span><span>Visa</span><span>Mastercard</span><span>Elo</span><span>Amex</span><span>Hipercard</span><span>Boleto</span>
+  </div>
+  <div class="footer__bottom">
+    <span>© 2026 Semear Store · CNPJ 00.000.000/0001-00</span>
+    <span>Todos os direitos reservados.</span>
+  </div>
+</footer>
+
+<!-- ===== Menu lateral ===== -->
+<div class="scrim" id="scrim" hidden></div>
+<aside class="drawer drawer--left" id="menuDrawer" aria-label="Menu" aria-hidden="true">
+  <div class="drawer__head"><span class="drawer__title">Menu</span><button class="icon-btn" data-close aria-label="Fechar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <nav class="menu" id="menuList"></nav>
+</aside>
+
+<!-- ===== Carrinho ===== -->
+<aside class="drawer" id="cartDrawer" aria-label="Carrinho de compras" aria-hidden="true">
+  <div class="drawer__head"><span class="drawer__title">Carrinho de compras</span><button class="icon-btn" data-close aria-label="Fechar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div class="ship-bar" id="shipBar"></div>
+  <div class="drawer__body" id="cartItems"></div>
+  <div class="drawer__foot" id="cartFoot">
+    <div class="field-row">
+      <input id="couponInput" placeholder="Cupom de desconto" aria-label="Cupom de desconto">
+      <button class="btn btn--outline" id="couponBtn">Aplicar</button>
+    </div>
+    <p class="hint" id="couponMsg"></p>
+    <div class="field-row">
+      <input id="cartCep" inputmode="numeric" maxlength="9" placeholder="Seu CEP" aria-label="CEP">
+      <button class="btn btn--outline" id="cartCepBtn">Calcular</button>
+    </div>
+    <dl class="totals" id="totals"></dl>
+    <button class="btn btn--primary btn--block" id="checkoutBtn">Finalizar compra</button>
+    <button class="btn btn--text btn--block" data-close>Ver mais produtos</button>
+  </div>
+</aside>
+
+<!-- ===== Página de produto (modal) ===== -->
+<dialog class="modal" id="productModal" aria-labelledby="pmName">
+  <button class="icon-btn modal__close" data-close aria-label="Fechar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  <div class="pm">
+    <div class="pm__gallery">
+      <div class="pm__main" id="pmMain"></div>
+      <div class="pm__thumbs" id="pmThumbs"></div>
+    </div>
+    <div class="pm__info">
+      <p class="pm__cat" id="pmCat"></p>
+      <h2 class="pm__name" id="pmName"></h2>
+      <div class="pm__price" id="pmPrice"></div>
+
+      <div class="opt">
+        <p class="opt__label">Cor: <b id="pmColorName"></b></p>
+        <div class="swatches" id="pmColors"></div>
+      </div>
+      <div class="opt">
+        <p class="opt__label">Tamanho: <b id="pmSizeName">selecione</b><button class="link" data-open="sizeGuide">Guia de medidas</button></p>
+        <div class="sizes" id="pmSizes"></div>
+        <p class="error" id="pmSizeError" hidden>Selecione um tamanho.</p>
+      </div>
+
+      <div class="pm__buy">
+        <div class="qty"><button data-q="-1" aria-label="Diminuir">−</button><span id="pmQty">1</span><button data-q="1" aria-label="Aumentar">+</button></div>
+        <button class="btn btn--primary btn--block" id="pmAdd">Adicionar ao carrinho</button>
+      </div>
+
+      <div class="ship-calc">
+        <p class="opt__label">Meios de envio</p>
+        <div class="field-row"><input id="pmCep" inputmode="numeric" maxlength="9" placeholder="Seu CEP" aria-label="CEP"><button class="btn btn--outline" id="pmCepBtn">Calcular</button></div>
+        <div class="ship-result" id="pmShip"></div>
+      </div>
+
+      <details class="acc" open><summary>Descrição</summary><p id="pmDesc"></p></details>
+      <details class="acc"><summary>Composição e cuidados</summary><p>100% algodão. Lavar do avesso em água fria, não usar alvejante, secar à sombra e passar do avesso sobre a estampa.</p></details>
+      <details class="acc"><summary>Trocas</summary><p>Primeira troca grátis em até 30 dias após o recebimento, com a peça sem uso e com etiqueta.</p></details>
+    </div>
+  </div>
+</dialog>
+
+<!-- ===== Guia de medidas ===== -->
+<dialog class="modal modal--sm" id="sizeGuide" aria-labelledby="sgTitle">
+  <button class="icon-btn modal__close" data-close aria-label="Fechar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  <h2 id="sgTitle" class="sg__title">Guia de medidas (cm)</h2>
+  <table class="sg">
+    <thead><tr><th>Tam.</th><th>Largura</th><th>Altura</th><th>Manga</th></tr></thead>
+    <tbody>
+      <tr><td>P</td><td>52</td><td>70</td><td>21</td></tr>
+      <tr><td>M</td><td>55</td><td>72</td><td>22</td></tr>
+      <tr><td>G</td><td>58</td><td>74</td><td>23</td></tr>
+      <tr><td>GG</td><td>61</td><td>76</td><td>24</td></tr>
+      <tr><td>XGG</td><td>64</td><td>78</td><td>25</td></tr>
+    </tbody>
+  </table>
+  <p class="hint">Peça medida estendida, variação de até 2 cm. Modelos oversized têm +5 cm de largura.</p>
+</dialog>
+
+<!-- ===== Aviso de cookies ===== -->
+<div class="cookie" id="cookie" hidden>
+  <p>Ao navegar por este site <b>você aceita o uso de cookies</b> para melhorar sua experiência de compra.</p>
+  <button class="btn btn--primary btn--sm" id="cookieOk">Entendi</button>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<a class="whats js-whats" href="#" aria-label="Fale com a gente no WhatsApp">
+  <svg viewBox="0 0 24 24"><path d="M4 20l1.3-4A8 8 0 1 1 8 18.7z"/><path d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1-1.5-2-1-1 .8c-1-.5-1.8-1.3-2.3-2.3l.8-1-1-2z" fill="currentColor" stroke="none"/></svg>
+</a>
+
+<script src="products.js"></script>
+<script src="art.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
