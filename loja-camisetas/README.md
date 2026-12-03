@@ -2,7 +2,7 @@
 
 > **Vai mexer em outro computador?** Veja o passo a passo em [`COMO-CONTINUAR.md`](COMO-CONTINUAR.md).
 
-Site da Loja RUAH (Instagram [@missao_ruah](https://instagram.com/missao_ruah)), na identidade visual da marca: fundo de linho, azul petróleo, textura de renda e a logo da pomba em SVG (`logo.svg`). Tem faixa de cupom rolando no topo, vitrine com selo de desconto e preço parcelado, carrinho lateral e finalização do pedido pelo WhatsApp.
+Site da Loja RUAH (Instagram [@ruah_missao](https://instagram.com/ruah_missao)), na identidade visual da marca: fundo de linho, azul petróleo, textura de renda e a logo da pomba em SVG (`logo.svg`). Tem faixa de cupom rolando no topo, vitrine com selo de desconto e preço parcelado, carrinho lateral e finalização do pedido pelo WhatsApp.
 
 Ele é só HTML, CSS e JavaScript: não precisa instalar nada nem ter servidor.
 
