@@ -258,7 +258,7 @@
     </div>
     <div class="card">
       <h2 class="card__title">Redes sociais <small>só o @, sem link</small></h2>
-      <div class="grid2">${F.text('Instagram', 'loja.instagram', { ph: 'missao_ruah' })}${F.text('TikTok', 'loja.tiktok')}</div>
+      <div class="grid2">${F.text('Instagram', 'loja.instagram', { ph: 'ruah_missao' })}${F.text('TikTok', 'loja.tiktok')}</div>
       ${F.text('YouTube', 'loja.youtube')}
     </div>
     <div class="card">
