@@ -35,12 +35,17 @@ Abra o **`admin.html`** no navegador. É um painel parecido com o da Nuvemshop, 
 - **Categorias:** criar, renomear, reordenar e excluir
 - **Banners:** imagem, **GIF ou vídeo** (com versão separada para celular), ou arte com renda; frases, botão, cores e ordem
 - **Visual e logo:** logo, cores (com paletas prontas), fontes e animações (completas, suaves ou desligadas; tipo de troca dos banners e tempo de cada um)
-- **Imagens e texturas:** textura do fundo do site, decoração dos banners (renda ou imagem própria), fundo da faixa da marca (imagem, GIF ou vídeo), fundo do rodapé, fotos da seção do Instagram e imagem do guia de medidas
+- **Ícone da aba:** imagem própria ou a logo, com cor do desenho, cor e forma do fundo e tamanho ajustáveis na hora
+- **Imagens e texturas:** textura do fundo do site, decoração padrão dos banners, decoração e fundo da faixa da marca (imagem, GIF ou vídeo), fundo do rodapé, fotos da seção do Instagram e imagem do guia de medidas. Cada banner também pode ter a sua própria decoração (renda, nenhuma ou imagem)
 - **Textos:** títulos, faixa da marca, vantagens e aviso de cookies
 - **Cupons:** % de desconto, valor em R$ ou frete grátis
 - **Loja e contato:** WhatsApp que recebe os pedidos, redes sociais, parcelas, desconto no PIX, frete grátis e faixa do topo
 
 As alterações ficam salvas como rascunho **no navegador onde você editou**. Para levá-las à loja no ar:
+
+**Jeito rápido: publicar direto no GitHub.** Em **Publicar**, cole uma vez um token do GitHub (o passo a passo está no próprio painel: token *fine-grained* só para este repositório, com **Contents: Read and write**). Depois é só clicar em **Publicar no GitHub**: o painel grava o `loja-dados.js` novo no repositório. Se a hospedagem (GitHub Pages, Netlify, Vercel) estiver ligada ao repositório, a loja se atualiza sozinha. O token fica só naquele navegador e nunca vai para o `loja-dados.js` nem para a cópia de segurança.
+
+**Jeito manual:**
 
 1. No painel, vá em **Publicar** e clique em **Baixar loja-dados.js**.
 2. Substitua o `loja-dados.js` da pasta do site pelo arquivo baixado.

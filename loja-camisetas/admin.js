@@ -12,7 +12,7 @@
   const brl = (v) => (Number(v) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
   const slug = (s) => String(s || 'item').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'item';
 
-  const PUBLISHED = clone(window.LOJA_DADOS || {});
+  let PUBLISHED = clone(window.LOJA_DADOS || {});
   let data = clone(PUBLISHED);
   const view = { section: 'inicio', product: null, query: '' };
   const focus = { open: null, slide: null };
@@ -71,7 +71,22 @@
     syncAdminIcon();
   }
   function syncAdminIcon() { const v = data.visual || {}; $('#adminIcon').href = v.favicon || v.logo || 'logo.svg'; }
-  function isDirty() { return JSON.stringify(data) !== JSON.stringify(PUBLISHED); }
+  function isDirty() {
+    const s = JSON.stringify(data);
+    if (s === JSON.stringify(PUBLISHED)) return false;
+    const last = gh.load().ultimo;
+    return !(last && last.hash === hashStr(s));
+  }
+  /* Impressão digital curta do conteúdo (para saber o que já foi publicado no GitHub) */
+  function hashStr(s) { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36) + ':' + s.length; }
+
+  /* ---------- GitHub (configuração e token ficam só neste navegador, nunca no loja-dados.js) ---------- */
+  const GH_DEF = { repo: 'vitorvitorvitorvitorvitor/teste-claude', branch: 'claude/kind-noether-8txyji', path: 'loja-camisetas/loja-dados.js' };
+  const gh = {
+    load() { try { return JSON.parse(localStorage.getItem('loja-painel-github')) || {}; } catch { return {}; } },
+    save(patch) { const v = { ...this.load(), ...patch }; try { localStorage.setItem('loja-painel-github', JSON.stringify(v)); } catch {} return v; },
+    cfg() { const v = this.load(); return { repo: v.repo || GH_DEF.repo, branch: v.branch || GH_DEF.branch, path: v.path || GH_DEF.path, token: v.token || '' }; },
+  };
   function updateStatus(ok = true) {
     const s = $('#status');
     if (!ok) { s.textContent = 'Não foi possível salvar o rascunho (imagens grandes demais?)'; s.classList.add('dirty'); return; }
@@ -137,25 +152,58 @@
     </div>`;
   }
 
-  /* Ícone da aba: quadrado 256×256 (SVG e ICO passam direto quando não há ajustes) */
-  async function makeIcon(file) {
-    const V = data.visual;
-    const bgc = V.faviconFundo && /^#[0-9a-f]{6}$/i.test(V.faviconFundo) ? V.faviconFundo : null;
-    const plain = !bgc && !V.faviconRedondo && (V.faviconAjuste || 'inteira') === 'inteira';
-    if (plain && (file.type === 'image/svg+xml' || /\.ico$/i.test(file.name))) return readFile(file);
-    const url = await readFile(file);
-    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+  /* ---------- Ícone da aba ----------
+     visual.faviconOrigem = imagem enviada (sem ajustes) · visual.favicon = ícone final.
+     Sem imagem enviada, o ícone é feito a partir da logo. Os ajustes (cor, tamanho,
+     fundo, forma) refazem o ícone na hora, sem precisar enviar de novo. */
+  const hex = (v) => (/^#[0-9a-f]{6}$/i.test(v || '') ? v : null);
+  const iconShape = (V) => V.faviconForma || (V.faviconRedondo ? 'redondo' : 'quadrado');
+  const iconSizeDef = (V) => (hex(V.faviconFundo) || iconShape(V) !== 'quadrado' ? 78 : 100);
+  function iconAdjusted(V) {
+    return !!(hex(V.faviconFundo) || hex(V.faviconCor) || iconShape(V) !== 'quadrado' || V.faviconAjuste === 'preencher'
+      || (V.faviconTamanho != null && Number(V.faviconTamanho) !== iconSizeDef(V)));
+  }
+  const loadImg = (src) => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
+  async function renderIcon(src, V) {
+    const img = await loadImg(src);
     const N = 256, c = document.createElement('canvas');
     c.width = c.height = N;
     const g = c.getContext('2d');
-    if (V.faviconRedondo) { g.beginPath(); g.arc(N / 2, N / 2, N / 2, 0, Math.PI * 2); g.clip(); }
+    const shape = iconShape(V), bgc = hex(V.faviconFundo), ink = hex(V.faviconCor);
+    if (shape === 'redondo') { g.beginPath(); g.arc(N / 2, N / 2, N / 2, 0, Math.PI * 2); g.clip(); }
+    if (shape === 'arredondado') { g.beginPath(); g.roundRect(0, 0, N, N, N * .22); g.clip(); }
     if (bgc) { g.fillStyle = bgc; g.fillRect(0, 0, N, N); }
     const w = img.naturalWidth || img.width || N, h = img.naturalHeight || img.height || N;
-    const fill = V.faviconAjuste === 'preencher';
-    const k = fill ? Math.max(N / w, N / h) : Math.min(N / w, N / h) * (bgc || V.faviconRedondo ? .78 : 1);
-    g.imageSmoothingQuality = 'high';
-    g.drawImage(img, (N - w * k) / 2, (N - h * k) / 2, w * k, h * k);
+    const scale = (Number(V.faviconTamanho) || iconSizeDef(V)) / 100;
+    const k = (V.faviconAjuste === 'preencher' ? Math.max(N / w, N / h) : Math.min(N / w, N / h)) * scale;
+    const dw = w * k, dh = h * k;
+    // desenho numa camada própria para poder pintar com uma cor só
+    const l = document.createElement('canvas');
+    l.width = l.height = N;
+    const lg = l.getContext('2d');
+    lg.imageSmoothingQuality = 'high';
+    lg.drawImage(img, (N - dw) / 2, (N - dh) / 2, dw, dh);
+    if (ink) { lg.globalCompositeOperation = 'source-in'; lg.fillStyle = ink; lg.fillRect(0, 0, N, N); }
+    g.drawImage(l, 0, 0);
     return c.toDataURL('image/png');
+  }
+  let iconTimer;
+  function scheduleIcon() { clearTimeout(iconTimer); iconTimer = setTimeout(rebuildIcon, 120); }
+  async function rebuildIcon() {
+    const V = data.visual;
+    if (!V.faviconOrigem && V.favicon) V.faviconOrigem = V.favicon; // ícone enviado antes desta versão
+    if (!iconAdjusted(V)) { V.favicon = V.faviconOrigem || ''; return iconDone(); }
+    try {
+      V.favicon = await renderIcon(V.faviconOrigem || V.logo || 'logo.svg', V);
+      iconDone();
+    } catch {
+      toast('Para ajustar a logo padrão por aqui, envie a imagem do ícone (pode ser o logo.svg da pasta da loja).', 5000);
+    }
+  }
+  function iconDone() {
+    const src = data.visual.favicon || data.visual.logo || 'logo.svg';
+    $$('.js-icon').forEach((im) => { im.src = src; });
+    changed();
   }
 
   /* ---------- Campos ---------- */
@@ -173,6 +221,26 @@
     list: (label, path, o = {}) => `<label class="field"><span>${label}</span><input type="text" data-path="${path}" data-type="list" value="${esc((get(path) || []).join(', '))}" placeholder="${esc(o.ph || '')}" ${o.rr ? 'data-rr' : ''}>${hint(o)}</label>`,
     range: (label, path, o = {}) => `<label class="field"><span>${label} <b class="range-val">${esc(get(path) ?? o.def ?? '')}${o.unit || ''}</b></span><input type="range" data-path="${path}" data-type="num" data-unit="${o.unit || ''}" min="${o.min ?? 0}" max="${o.max ?? 100}" step="${o.step || 1}" value="${esc(get(path) ?? o.def ?? 0)}">${hint(o)}</label>`,
     color: (label, path, o = {}) => `<label class="field"><span>${label}</span><div class="color"><input type="color" data-path="${path}" value="${esc(get(path) || '#000000')}"><input type="text" data-path="${path}" value="${esc(get(path) || '')}" maxlength="7"></div>${hint(o)}</label>`,
+  };
+  /* Decoração (textura) de um bloco: base = objeto (ex.: "banners.0"), k = prefixo dos campos.
+     padrao = texto da opção que segue a decoração geral (omitido = sem essa opção) */
+  function decoFields(base, k, padrao) {
+    const o = get(base) || {};
+    const tipo = o[k + 'Tipo'] || (padrao ? 'padrao' : 'renda');
+    const opts = [...(padrao ? [['padrao', padrao]] : []), ['renda', 'Renda'], ['nenhuma', 'Nenhuma'], ['imagem', 'Minha imagem']];
+    return `${F.select('Decoração / textura', `${base}.${k}Tipo`, opts, { rr: true })}
+      ${tipo === 'imagem' ? `
+        ${mediaField('Imagem da textura', `${base}.${k}Imagem`, { video: false, kind: 'texture', cta: 'Enviar textura', tip: 'Repete lado a lado. PNG com fundo transparente fica melhor', small: true })}
+        <div class="grid2">
+          ${F.range('Tamanho', `${base}.${k}Tamanho`, { min: 80, max: 1200, step: 10, def: 360, unit: ' px' })}
+          ${F.range('Intensidade', `${base}.${k}Intensidade`, { min: 5, max: 100, def: 25, unit: '%' })}
+        </div>` : ''}`;
+  }
+
+  /* Cor opcional: vazia = sem cor, com botão para voltar a "nenhuma" */
+  const optColor = (label, path, help) => {
+    const v = get(path) || '';
+    return `<label class="field"><span>${label}</span><div class="color"><input type="color" data-path="${path}" value="${esc(v || '#000000')}"><input type="text" data-path="${path}" value="${esc(v)}" maxlength="7" placeholder="nenhuma"><button class="btn btn--ghost btn--sm" data-act="clear" data-path="${path}" title="Sem cor">Nenhuma</button></div><small>${help}</small></label>`;
   };
   const ic = {
     up: '<svg viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></svg>',
@@ -240,7 +308,7 @@
         <ol class="steps">
           <li>Edite o que quiser nas seções do menu. Tudo fica salvo automaticamente <b>neste navegador</b> como rascunho.</li>
           <li>Confira na prévia (computador e celular).</li>
-          <li>Em <b>Publicar</b>, baixe o arquivo <code>loja-dados.js</code> e envie para a hospedagem no lugar do antigo. Pronto: a loja no ar é atualizada.</li>
+          <li>Em <b>Publicar</b>, clique em <b>Publicar no GitHub</b> (ou baixe o <code>loja-dados.js</code> e envie para a hospedagem no lugar do antigo). Pronto: a loja no ar é atualizada.</li>
         </ol>
       </div>`;
   };
@@ -327,7 +395,7 @@
       <div class="tabmock tabmock--${theme}">
         <div class="tabmock__bar">
           <span class="tabmock__dots"><i></i><i></i><i></i></span>
-          <div class="tabmock__tab is-on"><img src="${esc(icon)}" alt=""><span>${esc(title)}</span><b>&times;</b></div>
+          <div class="tabmock__tab is-on"><img class="js-icon" src="${esc(icon)}" alt=""><span>${esc(title)}</span><b>&times;</b></div>
           <div class="tabmock__tab"><span class="tabmock__ph"></span><span>Nova guia</span></div>
         </div>
         <div class="tabmock__url">sualoja.com.br</div>
@@ -339,20 +407,28 @@
       <h2 class="card__title">Como fica</h2>
       ${tab('light')}${tab('dark')}
       <div class="row" style="gap:16px;margin-top:14px;align-items:flex-end">
-        ${[16, 32, 64, 128].map((s) => `<div style="text-align:center"><div class="icon-sample" style="width:${s}px;height:${s}px"><img src="${esc(icon)}" alt=""></div><small class="muted">${s}px</small></div>`).join('')}
-        <div style="text-align:center"><div class="icon-sample icon-sample--app"><img src="${esc(icon)}" alt=""></div><small class="muted">celular</small></div>
+        ${[16, 32, 64, 128].map((s) => `<div style="text-align:center"><div class="icon-sample" style="width:${s}px;height:${s}px"><img class="js-icon" src="${esc(icon)}" alt=""></div><small class="muted">${s}px</small></div>`).join('')}
+        <div style="text-align:center"><div class="icon-sample icon-sample--app"><img class="js-icon" src="${esc(icon)}" alt=""></div><small class="muted">celular</small></div>
       </div>
     </div>
     <div class="card">
       <h2 class="card__title">Imagem do ícone</h2>
-      ${V.favicon ? `<p class="muted" style="margin-top:0">Usando um ícone próprio.</p>
-        <div class="row"><label class="btn btn--primary" style="cursor:pointer">Trocar ícone<input type="file" hidden accept="image/*,.ico" data-upload="favicon" data-path="visual.favicon"></label>
-        <button class="btn btn--ghost" data-act="clear" data-path="visual.favicon">Usar a logo da loja</button></div>`
-        : `<p class="muted" style="margin-top:0">Agora o ícone é a logo da loja. Envie uma imagem para usar outro.</p>
-        <label class="upload upload--wide">Enviar ícone<br><span class="muted" style="font-weight:400">Quadrado, de preferência PNG ou SVG com fundo transparente (mín. 192×192)</span><input type="file" accept="image/*,.ico" data-upload="favicon" data-path="visual.favicon"></label>`}
-      ${F.select('Ajuste da imagem', 'visual.faviconAjuste', [['inteira', 'Mostrar a imagem inteira'], ['preencher', 'Preencher o quadrado (corta as sobras)']], { hint: 'Vale para o próximo envio' })}
-      ${F.color('Cor de fundo do ícone (opcional)', 'visual.faviconFundo', { hint: 'Útil quando o ícone some em abas escuras. Vale para o próximo envio' })}
-      <label class="check"><input type="checkbox" data-path="visual.faviconRedondo" data-type="bool" ${V.faviconRedondo ? 'checked' : ''}>Fundo redondo (vale para o próximo envio)</label>
+      ${V.faviconOrigem || (V.favicon && !iconAdjusted(V)) ? `<p class="muted" style="margin-top:0">Usando um ícone próprio.</p>
+        <div class="row"><label class="btn btn--primary" style="cursor:pointer">Trocar ícone<input type="file" hidden accept="image/*,.ico" data-upload="favicon" data-path="visual.faviconOrigem"></label>
+        <button class="btn btn--ghost" data-act="icon-logo">Usar a logo da loja</button></div>`
+        : `<p class="muted" style="margin-top:0">Agora o ícone é a logo da loja${iconAdjusted(V) ? ', com os ajustes abaixo' : ''}. Envie uma imagem para usar outra.</p>
+        <label class="upload upload--wide">Enviar ícone<br><span class="muted" style="font-weight:400">Quadrado, de preferência PNG ou SVG com fundo transparente (mín. 192×192)</span><input type="file" accept="image/*,.ico" data-upload="favicon" data-path="visual.faviconOrigem"></label>`}
+    </div>
+    <div class="card">
+      <h2 class="card__title">Cor e tamanho <small>muda na hora, veja acima</small></h2>
+      ${F.range('Tamanho do desenho', 'visual.faviconTamanho', { min: 40, max: 130, step: 2, def: iconSizeDef(V), unit: '%', hint: 'Acima de 100% o desenho fica maior e as bordas são cortadas.' })}
+      ${optColor('Cor do desenho', 'visual.faviconCor', 'Pinta o ícone inteiro de uma cor só. Bom para logos escuras que somem em abas escuras.')}
+      ${optColor('Cor de fundo', 'visual.faviconFundo', 'Um fundo deixa o ícone visível em qualquer aba, clara ou escura.')}
+      <div class="grid2">
+        ${F.select('Forma do fundo', 'visual.faviconForma', [['quadrado', 'Quadrado'], ['arredondado', 'Cantos arredondados'], ['redondo', 'Redondo']], { hint: 'Recorta o ícone nesse formato' })}
+        ${F.select('Encaixe da imagem', 'visual.faviconAjuste', [['inteira', 'Mostrar inteira'], ['preencher', 'Preencher (corta as sobras)']])}
+      </div>
+      ${iconAdjusted(V) ? '<button class="btn btn--ghost btn--sm" data-act="icon-reset">Tirar todos os ajustes</button>' : ''}
     </div>
     <div class="card">
       <h2 class="card__title">Texto da aba</h2>
@@ -363,7 +439,6 @@
   S.imagens = () => {
     const V = data.visual, T = data.textos;
     const tex = V.texturaFundoTipo || (V.texturaPapel === false ? 'nenhuma' : 'papel');
-    const dec = V.decoracaoTipo || (V.texturaRenda === false ? 'nenhuma' : 'renda');
     T.instagramFotos = T.instagramFotos || [];
     return `
     <h1 class="h1">Imagens e texturas</h1>
@@ -380,18 +455,16 @@
     </div>
 
     <div class="card">
-      <h2 class="card__title">Decoração dos banners <small>a renda atrás dos banners e da faixa da marca</small></h2>
-      ${F.select('Tipo', 'visual.decoracaoTipo', [['renda', 'Renda (padrão)'], ['nenhuma', 'Nenhuma'], ['imagem', 'Minha imagem']], { rr: true })}
-      ${dec === 'imagem' ? `
-        ${mediaField('Imagem da decoração', 'visual.decoracaoImagem', { video: false, kind: 'texture', cta: 'Enviar decoração', tip: 'PNG com fundo transparente fica melhor', small: true })}
-        ${F.range('Tamanho', 'visual.decoracaoTamanho', { min: 80, max: 1200, step: 10, def: 360, unit: ' px' })}
-        ${F.range('Intensidade', 'visual.decoracaoIntensidade', { min: 5, max: 100, def: 25, unit: '%' })}` : ''}
+      <h2 class="card__title">Decoração padrão dos banners <small>a textura atrás dos banners sem foto</small></h2>
+      <p class="muted" style="margin-top:0;font-size:12px">Cada banner pode ter a sua: em <a href="#" data-go="banners">Banners</a>, escolha a decoração dentro do banner. Os que estiverem em "Padrão" usam esta.</p>
+      ${decoFields('visual', 'decoracao')}
     </div>
 
     <div class="card">
-      <h2 class="card__title">Fundo da faixa da marca</h2>
-      ${mediaField('Imagem, GIF ou vídeo', 'textos.marcaFundo', { cta: 'Enviar fundo', tip: 'Horizontal. Vazio = cor principal com decoração', hint: 'Fica com um véu da cor principal por cima para o texto aparecer.' })}
-      ${data.textos.marcaFundo ? mediaField('Versão para celular (opcional)', 'textos.marcaFundoCelular', { cta: 'Enviar versão vertical', small: true }) : ''}
+      <h2 class="card__title">Faixa da marca <small>o bloco grande com a logo</small></h2>
+      ${mediaField('Fundo: imagem, GIF ou vídeo', 'textos.marcaFundo', { cta: 'Enviar fundo', tip: 'Horizontal. Vazio = cor principal com decoração', hint: 'Fica com um véu da cor principal por cima para o texto aparecer.' })}
+      ${data.textos.marcaFundo ? mediaField('Versão para celular (opcional)', 'textos.marcaFundoCelular', { cta: 'Enviar versão vertical', small: true })
+        : decoFields('textos', 'marcaDecoracao', 'Padrão (igual à dos banners)')}
     </div>
 
     <div class="card">
@@ -501,7 +574,7 @@
             ${F.select('Peça em destaque', `banners.${i}.produto`, prodOpts, { rr: true })}
             ${p ? F.select('Cor da peça', `banners.${i}.corProduto`, (p.cores || []).map((c, k) => [k, c.nome]), { type: 'num' }) : '<span></span>'}
           </div>
-          ${F.check('Mostrar rendas decorativas', `banners.${i}.renda`)}`}
+          ${decoFields(`banners.${i}`, 'decoracao', 'Padrão (a de Imagens e texturas)')}`}
       </div>`;
     }).join('')}
     <button class="btn btn--primary" data-act="banner-add">+ Novo banner</button>`;
@@ -607,17 +680,49 @@
     </div>`;
   }
 
-  S.publicar = () => `
+  S.publicar = () => {
+    const c = gh.cfg(), last = gh.load().ultimo;
+    const quando = last ? new Date(last.quando).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '';
+    return `
     <h1 class="h1">Publicar</h1>
     <p class="lead">Leve suas alterações para a loja que está no ar.</p>
-    ${isDirty() ? '<div class="notice">Há alterações ainda não publicadas.</div>' : '<div class="notice notice--ok">Tudo publicado. O rascunho é igual ao arquivo da loja.</div>'}
+    ${isDirty() ? '<div class="notice">Há alterações ainda não publicadas.</div>' : '<div class="notice notice--ok">Tudo publicado.</div>'}
+
     <div class="card">
-      <h2 class="card__title">1. Baixe o arquivo da loja</h2>
+      <h2 class="card__title">Publicar direto no GitHub <small>sem baixar nem enviar arquivo</small></h2>
+      <p class="muted" style="margin-top:0">Um clique salva o <code>loja-dados.js</code> novo no repositório. Se a loja estiver no ar pelo GitHub Pages, Netlify ou Vercel ligados a esse repositório, ela se atualiza sozinha em 1 ou 2 minutos.</p>
+      ${c.token ? `
+        <button class="btn btn--primary btn--big btn--block" data-act="publish-gh" id="ghBtn">Publicar no GitHub</button>
+        ${last ? `<p class="muted" style="margin:10px 0 0;font-size:12px">Última publicação: ${esc(quando)}${last.url ? ` · <a href="${esc(last.url)}" target="_blank" rel="noopener">ver no GitHub ↗</a>` : ''}</p>` : ''}
+        <details class="gh-cfg" style="margin-top:14px"><summary>Configuração do GitHub</summary>` : ''}
+      <div class="grid2">
+        <label class="field"><span>Repositório</span><input type="text" data-gh="repo" value="${esc(c.repo)}" placeholder="usuario/repositorio" spellcheck="false"></label>
+        <label class="field"><span>Branch</span><input type="text" data-gh="branch" value="${esc(c.branch)}" placeholder="main" spellcheck="false"></label>
+      </div>
+      <label class="field"><span>Caminho do arquivo no repositório</span><input type="text" data-gh="path" value="${esc(c.path)}" spellcheck="false"><small>Onde fica o loja-dados.js dentro do repositório.</small></label>
+      <label class="field"><span>Token de acesso</span><input type="password" data-gh="token" value="${esc(c.token)}" placeholder="github_pat_…" autocomplete="off" spellcheck="false">
+        <small>Fica guardado só neste navegador. Não vai para a loja nem para a cópia de segurança.</small></label>
+      ${c.token ? `<button class="btn btn--ghost btn--sm" data-act="gh-forget">Esquecer o token neste navegador</button></details>` : `
+        <button class="btn btn--primary btn--block" data-act="gh-save">Salvar e continuar</button>
+        <details style="margin-top:12px"><summary><b>Como criar o token (uma vez só)</b></summary>
+          <ol class="steps">
+            <li>Entre no GitHub e abra <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Settings → Developer settings → Fine-grained tokens → Generate new token</a>.</li>
+            <li>Dê um nome (ex.: <i>Painel da loja</i>) e escolha uma validade.</li>
+            <li>Em <b>Repository access</b>, marque <b>Only select repositories</b> e escolha o repositório da loja.</li>
+            <li>Em <b>Permissions → Repository permissions → Contents</b>, escolha <b>Read and write</b>.</li>
+            <li>Clique em <b>Generate token</b>, copie o código (começa com <code>github_pat_</code>) e cole aqui.</li>
+          </ol>
+          <p class="muted" style="font-size:12px">Esse token deixa alterar só esse repositório. Não salve em computador que outras pessoas usam. Se vazar, apague em GitHub → Settings → Fine-grained tokens.</p>
+        </details>`}
+    </div>
+
+    <div class="card">
+      <h2 class="card__title">Ou: baixe o arquivo da loja</h2>
       <button class="btn btn--primary btn--big btn--block" data-act="publish-js">Baixar loja-dados.js</button>
       <p class="muted" style="margin:10px 0 0">Esse arquivo tem tudo: produtos, fotos, banners, cores e textos.</p>
     </div>
     <div class="card">
-      <h2 class="card__title">2. Envie para a hospedagem</h2>
+      <h2 class="card__title">Depois, envie para a hospedagem</h2>
       <ol class="steps">
         <li>Na pasta do site, substitua o <code>loja-dados.js</code> antigo pelo que você baixou.</li>
         <li>Envie a pasta de novo para a hospedagem. Na <b>Netlify</b>, por exemplo, é só arrastar a pasta para a área de deploy.</li>
@@ -634,6 +739,7 @@
       </div>
       <p class="muted" style="margin:10px 0 0;font-size:12px">"Descartar rascunho" volta para a versão do arquivo <code>loja-dados.js</code> atual.</p>
     </div>`;
+  };
 
   /* ---------- Renderização ---------- */
   function render() {
@@ -673,6 +779,7 @@
   const editor = $('#editor');
   editor.addEventListener('input', (e) => {
     const el = e.target;
+    if (el.dataset.gh) { gh.save({ [el.dataset.gh]: el.value.trim() }); return; }
     if (!el.dataset.path || el.type === 'file' || el.type === 'checkbox') return;
     if (el.type === 'text' && el.parentElement.classList.contains('color')) {
       if (!/^#[0-9a-f]{6}$/i.test(el.value)) return;
@@ -702,6 +809,10 @@
     const b = path.match(/^banners\.(\d+)\./); if (b) { focus.slide = +b[1]; focus.open = null; }
     const pr = path.match(/^produtos\.(\d+)\./); if (pr) { focus.open = data.produtos[+pr[1]].id; focus.slide = null; }
     if (path.startsWith('loja.nome')) $('#topName').textContent = `Painel · ${data.loja.nome}`;
+    if (/^visual\.favicon(Cor|Fundo|Forma|Ajuste|Tamanho)$/.test(path)) {
+      if (path === 'visual.faviconForma') delete data.visual.faviconRedondo;
+      scheduleIcon();
+    }
     if (view.section === 'icone' && path === 'loja.tituloAba') $$('.tabmock__tab.is-on span').forEach((el) => { el.textContent = data.loja.tituloAba || data.loja.nome; });
   }
 
@@ -719,7 +830,9 @@
       } else if (kind === 'media') {
         set(path, await processMedia(files[0], { max: 2000 }));
       } else if (kind === 'favicon') {
-        set(path, await makeIcon(files[0]));
+        const f = files[0];
+        set('visual.faviconOrigem', f.type === 'image/svg+xml' || /\.ico$/i.test(f.name) ? await readFile(f) : await processImage(f, { max: 512, png: true }));
+        await rebuildIcon();
       } else if (kind === 'texture') {
         set(path, await processMedia(files[0], { max: 1600, allowVideo: false, png: files[0].type === 'image/png' }));
       } else if (kind === 'logo') {
@@ -767,7 +880,7 @@
     'color-del': (k) => { const p = data.produtos[view.product]; if (p.cores.length < 2) return toast('O produto precisa de pelo menos uma cor'); p.cores.splice(k, 1); changed({ rerender: true }); },
     'color-photo-del': (k) => { delete data.produtos[view.product].cores[k].foto; changed({ rerender: true }); },
 
-    'banner-add': () => { data.banners.push({ subtitulo: 'Novidade', titulo: 'Seu *título* aqui', botao: 'Ver produtos', categoria: 'todos', corFundo: data.visual.corFundo || '#e9e3dc', corTexto: data.visual.corTexto || '#0f3244', corDestaque: data.visual.corDestaque || '#2e6a82', imagem: '', produto: (data.produtos[0] || {}).id || '', renda: true }); focus.slide = data.banners.length - 1; changed({ rerender: true }); },
+    'banner-add': () => { data.banners.push({ subtitulo: 'Novidade', titulo: 'Seu *título* aqui', botao: 'Ver produtos', categoria: 'todos', corFundo: data.visual.corFundo || '#e9e3dc', corTexto: data.visual.corTexto || '#0f3244', corDestaque: data.visual.corDestaque || '#2e6a82', imagem: '', produto: (data.produtos[0] || {}).id || '', decoracaoTipo: 'padrao' }); focus.slide = data.banners.length - 1; changed({ rerender: true }); },
     'banner-del': (i) => { if (!confirm('Excluir este banner?')) return; data.banners.splice(i, 1); focus.slide = null; changed({ rerender: true }); },
     'banner-dup': (i) => { data.banners.splice(i + 1, 0, clone(data.banners[i])); focus.slide = i + 1; changed({ rerender: true }); },
     'banner-up': (i) => { move(data.banners, i, -1); focus.slide = i - 1; changed({ rerender: true }); },
@@ -790,15 +903,27 @@
 
     preset: (i) => { const [, f, t, p, d] = PRESETS[i]; Object.assign(data.visual, { corFundo: f, corTexto: t, corPrincipal: p, corDestaque: d }); changed({ rerender: true }); },
     'logo-reset': () => { data.visual.logo = ''; changed({ rerender: true }); },
-    clear: (_, el) => { set(el.dataset.path, ''); changed({ rerender: true }); },
+    clear: (_, el) => { set(el.dataset.path, ''); afterFieldChange(el.dataset.path); changed({ rerender: true }); },
+    'icon-logo': () => { data.visual.faviconOrigem = ''; data.visual.favicon = ''; rebuildIcon().then(rerender); },
+    'icon-reset': () => {
+      ['faviconCor', 'faviconFundo', 'faviconForma', 'faviconRedondo', 'faviconAjuste', 'faviconTamanho'].forEach((k) => delete data.visual[k]);
+      rebuildIcon().then(rerender);
+    },
     'insta-del': (k) => { data.textos.instagramFotos.splice(k, 1); changed({ rerender: true }); },
     'insta-left': (k) => { move(data.textos.instagramFotos, k, -1); changed({ rerender: true }); },
 
     'publish-js': () => {
-      const content = `/* ==========================================================\n   DADOS DA LOJA\n   Este arquivo é gerado pelo painel (admin.html).\n   Para mudar a loja, abra o painel, edite e clique em\n   "Publicar" para baixar uma nova versão deste arquivo.\n   ========================================================== */\nwindow.LOJA_DADOS = ${JSON.stringify(data, null, 2)};\n`;
-      download('loja-dados.js', content, 'text/javascript');
+      download('loja-dados.js', dataJs(), 'text/javascript');
       toast('Arquivo baixado. Agora envie para a hospedagem.');
     },
+    'publish-gh': publishGitHub,
+    'gh-save': () => {
+      const c = gh.cfg();
+      if (!/^[\w.-]+\/[\w.-]+$/.test(c.repo)) return toast('Repositório no formato usuario/repositorio');
+      if (!c.token) return toast('Cole o token do GitHub');
+      rerender();
+    },
+    'gh-forget': () => { if (!confirm('Apagar o token deste navegador? Para publicar de novo, você vai precisar colar um token.')) return; gh.save({ token: '' }); rerender(); toast('Token apagado deste navegador'); },
     'publish-html': publishSingleHtml,
     'export-json': () => { download(`backup-loja-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(data, null, 2), 'application/json'); },
     import: () => $('#importFile').click(),
@@ -830,6 +955,66 @@
     } catch { toast('Arquivo inválido. Use um loja-dados.js ou backup .json do painel.'); }
     e.target.value = '';
   });
+
+  function dataJs() {
+    return `/* ==========================================================\n   DADOS DA LOJA\n   Este arquivo é gerado pelo painel (admin.html).\n   Para mudar a loja, abra o painel, edite e clique em\n   "Publicar" para baixar uma nova versão deste arquivo.\n   ========================================================== */\nwindow.LOJA_DADOS = ${JSON.stringify(data, null, 2)};\n`;
+  }
+  const toBase64 = (text) => new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => res(r.result.slice(r.result.indexOf(',') + 1));
+    r.onerror = rej;
+    r.readAsDataURL(new Blob([text], { type: 'text/plain' }));
+  });
+
+  /* Salva o loja-dados.js no repositório pela API do GitHub (um commit por publicação) */
+  async function publishGitHub() {
+    const c = gh.cfg();
+    if (!c.token) return toast('Cole o token do GitHub primeiro');
+    if (!/^[\w.-]+\/[\w.-]+$/.test(c.repo)) return toast('Repositório no formato usuario/repositorio');
+    const btn = $('#ghBtn');
+    const busy = (on, label) => { if (btn) { btn.disabled = on; btn.textContent = label; } };
+    busy(true, 'Publicando…');
+    const url = `https://api.github.com/repos/${c.repo}/contents/${c.path.replace(/^\/+/, '').split('/').map(encodeURIComponent).join('/')}`;
+    const headers = { Authorization: `Bearer ${c.token}`, 'X-GitHub-Api-Version': '2022-11-28' };
+    const fail = async (r) => {
+      let msg = '';
+      try { msg = (await r.json()).message || ''; } catch {}
+      if (r.status === 401) return 'Token inválido ou vencido. Crie um novo e cole em Configuração do GitHub.';
+      if (r.status === 403) return 'O token não tem permissão para gravar. Ele precisa de Contents: Read and write nesse repositório.';
+      if (r.status === 404) return 'Não achei o repositório ou a branch. Confira os nomes e se o token tem acesso a esse repositório.';
+      if (r.status === 409) return 'O arquivo mudou no GitHub enquanto você publicava. Tente de novo.';
+      if (r.status === 413 || /too large|too_large/i.test(msg)) return 'O arquivo ficou grande demais para o GitHub. Tire vídeos enviados pelo painel e use links (ex.: videos/banner.mp4).';
+      return `O GitHub recusou (${r.status})${msg ? ': ' + msg : ''}`;
+    };
+    try {
+      const json = JSON.stringify(data);
+      // sha da versão atual (necessário para substituir); "object" funciona também com arquivos acima de 1 MB
+      let sha;
+      const cur = await fetch(`${url}?ref=${encodeURIComponent(c.branch)}`, { headers: { ...headers, Accept: 'application/vnd.github.object+json' }, cache: 'no-store' });
+      if (cur.ok) sha = (await cur.json()).sha;
+      else if (cur.status !== 404) throw new Error(await fail(cur));
+      const put = await fetch(url, {
+        method: 'PUT',
+        headers: { ...headers, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          message: `Atualiza a loja pelo painel (${new Date().toLocaleString('pt-BR')})`,
+          content: await toBase64(dataJs()),
+          branch: c.branch,
+          ...(sha ? { sha } : {}),
+        }),
+      });
+      if (!put.ok) throw new Error(await fail(put));
+      const out = await put.json();
+      gh.save({ ultimo: { hash: hashStr(json), quando: Date.now(), url: (out.commit && out.commit.html_url) || '' } });
+      PUBLISHED = JSON.parse(json);
+      updateStatus();
+      rerender();
+      toast('Publicado no GitHub! A loja no ar atualiza em 1 ou 2 minutos.');
+    } catch (err) {
+      busy(false, 'Publicar no GitHub');
+      toast(err instanceof TypeError ? 'Sem conexão com o GitHub. Confira a internet e tente de novo.' : err.message, 6000);
+    }
+  }
 
   function download(name, content, type) {
     const url = URL.createObjectURL(new Blob([content], { type }));
@@ -865,7 +1050,7 @@
   $('#closePreview').addEventListener('click', () => $('#previewPane').classList.remove('is-open'));
 
   let toastTimer;
-  function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 2600); }
+  function toast(t, ms = 2600) { const el = $('#toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), ms); }
 
   /* ---------- Início ---------- */
   (async () => {
@@ -874,6 +1059,8 @@
     ['produtos', 'banners', 'categorias', 'cupons'].forEach((k) => { if (!Array.isArray(data[k])) data[k] = []; });
     ['loja', 'visual', 'textos'].forEach((k) => { if (!data[k]) data[k] = {}; });
     if (!Array.isArray(data.textos.vantagens)) data.textos.vantagens = [];
+    // banners antigos com "rendas desligadas" passam a usar a decoração "nenhuma"
+    [data, PUBLISHED].forEach((d) => (d.banners || []).forEach((b) => { if (b.renda === false && !b.decoracaoTipo) b.decoracaoTipo = 'nenhuma'; }));
     $('#topName').textContent = `Painel · ${data.loja.nome || 'Minha loja'}`;
     updateStatus();
     syncAdminIcon();

@@ -61,7 +61,7 @@ a { color: var(--brand-2); }
 .field { display: block; margin-bottom: 14px; }
 .field > span { display: block; font-weight: 600; font-size: 13px; margin-bottom: 5px; }
 .field small { display: block; color: var(--muted); font-size: 12px; margin-top: 4px; }
-.input, .field input[type=text], .field input[type=number], .field input[type=email], .field select, .field textarea {
+.input, .field input[type=text], .field input[type=password], .field input[type=number], .field input[type=email], .field select, .field textarea {
   width: 100%; height: 40px; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; background: #fff; outline: 0;
 }
 .field textarea { height: auto; min-height: 80px; padding: 10px 12px; resize: vertical; }
@@ -206,3 +206,10 @@ input[type=range] { width: 100%; accent-color: var(--brand); height: 28px; }
 .icon-sample img { width: 100%; height: 100%; object-fit: contain; }
 .icon-sample--app { width: 64px; height: 64px; border-radius: 16px; overflow: hidden; border: 0; box-shadow: 0 4px 12px rgba(0,0,0,.18); background: #fff; }
 .card .row + .field { margin-top: 14px; }
+
+/* ---------- Publicar no GitHub / cores opcionais ---------- */
+.card details > summary { cursor: pointer; font-weight: 600; margin: 2px 0 12px; color: var(--text, inherit); }
+.card details[open] > summary { margin-bottom: 14px; }
+.gh-cfg { border-top: 1px solid var(--line); padding-top: 12px; }
+.color .btn { flex: none; align-self: center; }
+.btn:disabled { opacity: .6; cursor: progress; }

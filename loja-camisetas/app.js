@@ -135,11 +135,7 @@
       r.removeProperty('--paper'); r.removeProperty('--tex-img'); r.removeProperty('--tex-size'); r.removeProperty('--tex-repeat'); r.removeProperty('--tex-op');
     }
     // Decoração dos banners (renda, nenhuma ou imagem própria)
-    deco = {
-      tipo: V.decoracaoTipo || (V.texturaRenda === false ? 'nenhuma' : 'renda'),
-      img: V.decoracaoImagem, size: Number(V.decoracaoTamanho) || 360, op: (Number(V.decoracaoIntensidade ?? 25)) / 100,
-    };
-    if (deco.tipo === 'imagem' && !deco.img) deco.tipo = 'renda';
+    deco = readDeco(V, 'decoracao') || { tipo: V.texturaRenda === false ? 'nenhuma' : 'renda' };
     // Animações
     const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
     anim = { completas: 'full', suaves: 'soft', desligadas: 'off' }[V.animacoes] || 'full';
@@ -177,9 +173,17 @@
     $('#logo').setAttribute('aria-label', `${STORE.name} — início`);
   }
 
-  function decoHTML(seed, color, dark) {
-    if (deco.tipo === 'nenhuma') return '';
-    if (deco.tipo === 'imagem') return `<div class="deco-img" style="background-image:url('${esc(deco.img)}');background-size:${deco.size}px;opacity:${deco.op}"></div>`;
+  /* Decoração de um bloco: lê <k>Tipo, <k>Imagem, <k>Tamanho e <k>Intensidade.
+     null = "padrão" (usa a decoração geral dos banners) */
+  function readDeco(o, k) {
+    const tipo = (o || {})[k + 'Tipo'];
+    if (!tipo || tipo === 'padrao') return null;
+    if (tipo === 'imagem' && !o[k + 'Imagem']) return null;
+    return { tipo, img: o[k + 'Imagem'], size: Number(o[k + 'Tamanho']) || 360, op: (Number(o[k + 'Intensidade'] ?? 25)) / 100 };
+  }
+  function decoHTML(seed, color, dark, d = deco) {
+    if (d.tipo === 'nenhuma') return '';
+    if (d.tipo === 'imagem') return `<div class="deco-img" style="background-image:url('${esc(d.img)}');background-size:${d.size}px;opacity:${d.op}"></div>`;
     return Art.banner(seed, [color], 6, dark ? .16 : .2);
   }
 
@@ -277,7 +281,9 @@
       const bg = s.imagem
         ? `${media(s.imagem, s.imagemCelular, 'slide__bg')}${hasText && s.escurecer !== false ? `<div class="slide__shade" style="--shade:${esc(s.corFundo || '#000')}"></div>` : ''}`
         : '';
-      const decoration = !s.imagem && s.renda !== false ? `<div class="slide__deco">${decoHTML(17 + i * 31, fg, dark)}</div>` : '';
+      // cada banner pode ter a sua decoração; sem escolha, usa a geral
+      const d = !s.decoracaoTipo && s.renda === false ? { tipo: 'nenhuma' } : readDeco(s, 'decoracao') || deco;
+      const decoration = !s.imagem && d.tipo !== 'nenhuma' ? `<div class="slide__deco">${decoHTML(17 + i * 31, fg, dark, d)}</div>` : '';
       return `<article class="slide${s.imagem ? ' slide--photo' : ''}" style="--slide-bg:${esc(s.corFundo || '#e9e3dc')};--slide-fg:${esc(fg)};--slide-accent:${esc(s.corDestaque || fg)}" aria-label="Slide ${i + 1} de ${SLIDES.length}">
         ${bg}${decoration}
         <div class="slide__content">
@@ -400,7 +406,7 @@
     $('#brandBanner').hidden = !(T.marcaNome || T.marcaFrase);
     $('#brandArt').innerHTML = T.marcaFundo
       ? `${media(T.marcaFundo, T.marcaFundoCelular, 'brand-banner__media')}<div class="brand-banner__shade"></div>`
-      : decoHTML(7, mix((D.visual || {}).corFundo || '#ebe5de', '#ffffff', .2), true).replace('opacity:.16', 'opacity:.14');
+      : decoHTML(7, mix((D.visual || {}).corFundo || '#ebe5de', '#ffffff', .2), true, readDeco(T, 'marcaDecoracao') || deco).replace('opacity:.16', 'opacity:.14');
   }
   function initInsta() {
     const own = ((D.textos || {}).instagramFotos || []).filter(Boolean);

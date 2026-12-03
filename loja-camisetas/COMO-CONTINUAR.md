@@ -44,6 +44,12 @@ Salve as edições que você fez no painel:
 
 ## Passo 3: quando terminar de editar
 
+**Mais fácil:** no painel, vá em **Publicar → Publicar no GitHub**. Na primeira vez em cada computador, ele pede um token do GitHub (o painel mostra como criar). O token fica salvo só naquele navegador, então em casa e no trabalho você cola uma vez em cada um.
+
+Assim, as edições já ficam no GitHub: no outro computador, baixe a pasta de novo (Jeito B do Passo 2) e nem precisa da cópia de segurança.
+
+**Sem GitHub:**
+
 1. No painel, vá em **Publicar → Baixar loja-dados.js**.
 2. Na pasta do site, **substitua** o `loja-dados.js` antigo pelo que você baixou.
 3. Abra o `index.html` para conferir a loja. Se aparecer a versão antiga, aperte **Ctrl + F5**.
