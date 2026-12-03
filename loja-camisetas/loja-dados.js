@@ -8,7 +8,7 @@ window.LOJA_DADOS = {
   "loja": {
     "nome": "Loja RUAH",
     "whatsapp": "5511900000000",
-    "instagram": "missao_ruah",
+    "instagram": "ruah_missao",
     "tiktok": "",
     "youtube": "",
     "email": "contato@ruah.exemplo",
@@ -18,7 +18,7 @@ window.LOJA_DADOS = {
     "parcelas": 4,
     "descontoPix": 5,
     "freteGratisAcima": 299,
-    "faixa": "USE O CUPOM RUAH10 · 10% OFF NA PRIMEIRA COMPRA ✦ FRETE GRÁTIS ACIMA DE R$ 299 ✦ SIGA @MISSAO_RUAH",
+    "faixa": "USE O CUPOM RUAH10 · 10% OFF NA PRIMEIRA COMPRA ✦ FRETE GRÁTIS ACIMA DE R$ 299 ✦ SIGA @RUAH_MISSAO",
     "pagamentos": [
       "PIX",
       "Visa",
