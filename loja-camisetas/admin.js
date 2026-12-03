@@ -194,7 +194,9 @@
     if (!V.faviconOrigem && V.favicon) V.faviconOrigem = V.favicon; // ícone enviado antes desta versão
     if (!iconAdjusted(V)) { V.favicon = V.faviconOrigem || ''; return iconDone(); }
     try {
-      V.favicon = await renderIcon(V.faviconOrigem || V.logo || 'logo.svg', V);
+      // logo padrão via data: URL (o navegador bloqueia o desenho de 'logo.svg' quando o painel é aberto do computador)
+      const padrao = window.LOGO_SVG ? 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(window.LOGO_SVG) : 'logo.svg';
+      V.favicon = await renderIcon(V.faviconOrigem || V.logo || padrao, V);
       iconDone();
     } catch {
       toast('Para ajustar a logo padrão por aqui, envie a imagem do ícone (pode ser o logo.svg da pasta da loja).', 5000);
